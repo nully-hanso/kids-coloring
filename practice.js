@@ -75,7 +75,7 @@ const dropAt=(k,n)=>n===2?[CX-52+k*104,CY+6]:[CX-54+(k%2)*108,CY-54+(k/2|0)*116]
 function drawCell(merge){const n=recipe.length,big=n===2?1.75:1.45;if(merge){gWork.innerHTML=paintBlob(CX,CY,WR-14,blend(sum(recipe)),4);return}
   gWork.innerHTML=`<path d="${blob(CX,CY,WR,4)}" fill="#fff" ${line(5)}/>`+recipe.map((c,k)=>{const[x,y]=dropAt(k,n);return`<g transform="translate(${x} ${y}) scale(${big})"><path d="${DROP}" fill="${drops[k]?TUBE[c]:'#fff'}" stroke="${drops[k]?INK:TUBE[c]}" stroke-width="${drops[k]?2.6:5}" stroke-linejoin="round" ${drops[k]?'':'stroke-dasharray="7 6" stroke-linecap="round"'}/>${drops[k]?'<path d="M-10 8q1 9 8 11" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>':''}</g>`}).join('')}
 async function drop(x,y){if(!held)return;const k=recipe.findIndex((c,j)=>c===held&&!drops[j]);if(k<0){ // 레시피에 없는 색, 넘치는 방울: 들어가지 않고 톡 튄다
-    const e=add('path',{d:DROP,fill:TUBE[held],stroke:INK,'stroke-width':3},gHalo.parentNode);for(let t=0;t<=1;t+=.06){e.setAttribute('transform',`translate(${x+t*70} ${y-Math.sin(t*3)*70}) scale(${1.2-t})`);await new Promise(r=>requestAnimationFrame(r))}e.remove();return false}
+    $('#hop')?.remove();const e=add('path',{id:'hop',d:DROP,fill:TUBE[held],stroke:INK,'stroke-width':3},gHalo.parentNode);for(let t=0;t<=1;t+=.06){e.setAttribute('transform',`translate(${x+t*70} ${y-Math.sin(t*3)*70}) scale(${1.2-t})`);await new Promise(r=>requestAnimationFrame(r))}e.remove();return false}
   drops[k]=true;drawCell();return true}
 const cellLeft=()=>recipe.find((c,j)=>!drops[j]);
 
@@ -155,14 +155,16 @@ async function opening(){run++;step=8;$('#pick').hidden=true;$('#play').hidden=f
   await press('이제 섞을 줄 아니까, 이만큼만 있으면 돼.');
   for(let t=0;t<=1;t+=.012){g.forEach(o=>{const d=o.keep==null?Math.max(0,Math.min(1,(t*1.5-o.i*.035))):Math.max(0,Math.min(1,t*1.8-.8)),e=d*d*(3-2*d);if(o.keep==null)put(o,o.x+(CX-o.x)*e,o.y+(CY-o.y)*e,1-e*.75);else{const a=o.i+(o.keep-o.i)*e,[x,y]=at(a);put(o,x,y,1+.24*e)}if(d===1&&o.keep==null)o.e.style.opacity=0});await frame()}
   const w=add('g',{},gPaint);const[wx,wy]=SPOT.w;for(let t=0;t<=1;t+=.08){w.innerHTML=paintBlob(0,0,62,TUBE.w,2);w.setAttribute('transform',`translate(${wx} ${wy}) scale(${t})`);await frame()}
-  gWork.innerHTML+=paintBlob(CX,CY,WR-26,blend({y:1,b:1}),3);await press('없는 색은 접시에서 만들어. 가자!');leave()}
+  gWork.innerHTML+=paintBlob(CX,CY,WR-26,blend({y:1,b:1}),3);await press('없는 색은 섞으면 돼. 칠하러 가자!');leave()}
 
 // 단계 고르기: 만들어 본 것은 색이 있고, 아직인 것은 선만 있다. 하던 단계에 붓이 놓인다
 function icon(s,on){const S=STEPS[s],c=x=>on?x:'#fff';if(THING[S.icon]){const g=S.acts.find(a=>a[1].thing===S.icon)[1];let h=THING[S.icon](c(blend(g.to)));if(!on)h=h.replace(/fill="#(FCD202|5DA82E)"/g,'fill="#fff"');return h}
   if(S.icon==='점')return`<circle r="50" fill="#fff" ${line()}/>`+sites.filter((_,i)=>i%3===0).map(([x,y],i)=>`<circle cx="${x*.33}" cy="${y*.33}" r="4.200" fill="${on?(i%3?TUBE.y:TUBE.r):'#fff'}" stroke="${on?'none':INK}" stroke-width="1.200"/>`).join('');
   const all=S.icon==='셋'?[0,2,4,6,8,10]:[...Array(12).keys()];return all.map(i=>{const r=S.icon==='셋'?15:11.5,a=i*Math.PI/6;return`<circle cx="${Math.sin(a)*46}" cy="${-Math.cos(a)*46}" r="${r}" fill="${c(i%4?blend(sum(rec(i))):TUBE['yrb'[i/4]])}" ${line(3.5)}/>`}).join('')}
 function picker(){run++;$('#play').hidden=true;$('#pick').hidden=false;const v=shelf.all,d=new Set(v.done),[cur,scene]=v.at;$('#pick').replaceChildren(...STEPS.slice(1).map((_,k)=>{const s=k+1,b=document.createElement('button');if(k>3)b.className='r2';b.setAttribute('aria-label',s+'번째 색 섞기');
-  b.innerHTML=`<svg viewBox="-80 -80 160 160"><circle r="76" fill="#FBFAF6" ${line(4)}/>${icon(s,d.has(s))}${s===cur?`<g transform="translate(46 58) rotate(38) scale(.5)"><path d="M-9-66H9L6-190Q0-198-6-190Z" fill="#C98B4B" ${line(6)}/><path d="M-14-86h28v26h-28z" fill="#C9D2D4" ${line(6)}/><path d="M-14-60C-26-34-10-18 0 0 10-18 26-34 14-60Z" fill="#E82721" ${line(6)}/></g>`:''}</svg>`;b.onclick=()=>play(s,s===cur?scene:0);return b}))}
+  b.innerHTML=`<svg viewBox="-80 -80 160 160"><circle r="76" fill="#FBFAF6" ${line(4)}/>${icon(s,d.has(s))}${s===cur?`<g transform="translate(46 58) rotate(38) scale(.4)"><path d="M-9-66H9L6-190Q0-198-6-190Z" fill="#C98B4B" ${line(6)}/><path d="M-14-86h28v26h-28z" fill="#C9D2D4" ${line(6)}/><path d="M-14-60C-26-34-10-18 0 0 10-18 26-34 14-60Z" fill="#E82721" ${line(6)}/></g>`:''}</svg>`;b.onclick=()=>play(s,s===cur?scene:0);return b}))}
 $('#out').onclick=()=>$('#play').hidden?leave():picker();
 const leave=()=>location.href='./'+location.search;
-clock();picker();
+clock();
+// 글씨체가 늦게 바뀌어 보이지 않게 받아 온 뒤 연다. 못 받아도 1초면 연다
+Promise.race([document.fonts.load('19px Jua','다시보기건너뛰기').catch(()=>{}),new Promise(r=>setTimeout(r,1000))]).then(picker);

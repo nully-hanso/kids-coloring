@@ -21,9 +21,10 @@ const setColor=(i,name,hex)=>{if(COLORS[i]?.[1]!==hex)pats[i]=hex&&pat(hex);COLO
 function setMask(id){if(id===maskId)return;maskId=id;const d=mask.createImageData(W,H),a=d.data;
   for(let i=0;i<cells.length;i++)if(cells[i]===id)a[i*4+3]=255;mask.putImageData(d,0,0)}
 // 점 붓: 지나간 자리에 점을 흩어 찍는다. 겹쳐 찍을수록 나중 색으로 쏠린다. w = 흩는 폭
-function dots(x0,y0,x1,y1,w){const d=w*.27,n=Math.ceil(Math.hypot(x1-x0,y1-y0)/w*7)||4;
+// n = 점 수. 간 거리만큼만 찍고 나머지는 확률로 넘겨, 천천히 그어도 빽빽해지지 않는다
+function dots(x0,y0,x1,y1,w,n=Math.floor(Math.hypot(x1-x0,y1-y0)/w*7+Math.random())){const d=w*.27;
   for(let i=1;i<=n;i++){const a=Math.random()*6.3,r=Math.sqrt(Math.random())*(w-d)/2,x=x0+(x1-x0)*i/n+Math.cos(a)*r,y=y0+(y1-y0)*i/n+Math.sin(a)*r;line(x,y,x,y,d)}}
-const mark=(...a)=>brush===DOTS&&!erase?dots(...a):line(...a);
+const mark=(x0,y0,x1,y1,w,n)=>brush===DOTS&&!erase?dots(x0,y0,x1,y1,w,n):line(x0,y0,x1,y1,w);
 function line(x0,y0,x1,y1,w,er=erase,c=color){
   const l=Math.max(0,Math.floor(Math.min(x0,x1)-w)),t=Math.max(0,Math.floor(Math.min(y0,y1)-w)),
     r=Math.min(W,Math.ceil(Math.max(x0,x1)+w)),b=Math.min(H,Math.ceil(Math.max(y0,y1)+w));if(r<=l||b<=t)return;
@@ -151,7 +152,7 @@ const width=e=>{const p=e.pressure,w=SIZE[brush]/base/view.s;if(e.pointerType!==
 function start(e){const[x,y]=at(e);if(!cells||x<0||y<0||x>=W||y>=H)return;
   // shortcut: 되돌리기는 그림 전체를 12번까지 보관(한 장 약 4MB), 더 필요하면 칠한 부분만 보관
   undo.push(paint.getImageData(0,0,W,H));if(undo.length>12)undo.shift();
-  setMask(cells[(y|0)*W+(x|0)]);const w=width(e);stroke={id:e.pointerId,pen:e.pointerType==='pen',t:e.timeStamp,x,y,w};mark(x,y,x,y,w);state()}
+  setMask(cells[(y|0)*W+(x|0)]);const w=width(e);stroke={id:e.pointerId,pen:e.pointerType==='pen',t:e.timeStamp,x,y,w};mark(x,y,x,y,w,4);state()}
 const forget=()=>{fingers.clear();pinch=null};
 desk.onpointerdown=e=>{if(e.button)return;try{desk.setPointerCapture(e.pointerId)}catch{}
   const now=e.timeStamp;
