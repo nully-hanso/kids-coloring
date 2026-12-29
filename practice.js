@@ -22,7 +22,7 @@ const 초록=G('초록','잎',{y:1},{y:1,b:1},'yb'),주황=G('주황','귤',{y:1
 const C=(i,n)=>({kind:'cell',i,name:n});
 // 단계: 장면 차례. say 말, demo 시범, lead 한 동작씩 이끌기, solo 혼자
 const STEPS=[null,
-  {who:'I',icon:'잎',acts:[['say','노랑에 파랑을 문지르면 어떻게 될까? 잘 봐.'],['demo',초록,'문지를수록 색이 변해.'],['lead',초록,'이제 네 차례야. 초록 잎을 만들어 보자.'],['solo',초록,'이번엔 혼자 만들어 봐.']]},
+  {who:'I',icon:'잎',acts:[['say','노랑에 파랑을 문지르면 어떻게 될까?'],['demo',초록,'문지를수록 색이 변해.'],['lead',초록,'이제 네 차례야. 초록 잎을 만들어 보자.'],['solo',초록,'이번엔 혼자 만들어 봐.']]},
   {who:'I',icon:'귤',acts:[['say','이번엔 빨강이야.'],['demo',주황,'노랑에 빨강을 문질러.'],['lead',주황,'네 차례야. 주황 귤을 만들어 보자.'],['solo',주황,'혼자 한 번 더.'],['lead',보라,'빨강에 파랑은 무슨 색일까?'],['solo',보라,'혼자 한 번 더.']]},
   {who:'I',icon:'꽃',acts:[['say','하양을 넣으면 색이 연해져.'],['demo',분홍,'빨강에 하양을 문질러.'],['lead',분홍,'네 차례야. 분홍 꽃을 만들어 보자.'],['solo',분홍,'혼자 한 번 더.'],['lead',하늘,'파랑에 하양은 무슨 색일까?'],['solo',하늘,'혼자 한 번 더.']]},
   {who:'I',icon:'셋',ring:[2,6,10],acts:[['say','이번엔 물감을 한 방울씩 떨어뜨려.'],['demo',C(2,'주황'),'빈 방울을 보고 똑같이 채워.'],['lead',C(2,'주황'),'네 차례야. 빈 방울을 채워 보자.'],['solo',C(6,'보라'),'다음 칸은 혼자 채워 봐.'],['solo',C(10,'초록'),'마지막 칸이야.']]},
@@ -155,7 +155,7 @@ async function opening(){run++;step=8;$('#pick').hidden=true;$('#play').hidden=f
   await press('이제 섞을 줄 아니까, 이만큼만 있으면 돼.');
   for(let t=0;t<=1;t+=.012){g.forEach(o=>{const d=o.keep==null?Math.max(0,Math.min(1,(t*1.5-o.i*.035))):Math.max(0,Math.min(1,t*1.8-.8)),e=d*d*(3-2*d);if(o.keep==null)put(o,o.x+(CX-o.x)*e,o.y+(CY-o.y)*e,1-e*.75);else{const a=o.i+(o.keep-o.i)*e,[x,y]=at(a);put(o,x,y,1+.24*e)}if(d===1&&o.keep==null)o.e.style.opacity=0});await frame()}
   const w=add('g',{},gPaint);const[wx,wy]=SPOT.w;for(let t=0;t<=1;t+=.08){w.innerHTML=paintBlob(0,0,62,TUBE.w,2);w.setAttribute('transform',`translate(${wx} ${wy}) scale(${t})`);await frame()}
-  gWork.innerHTML+=paintBlob(CX,CY,WR-26,blend({y:1,b:1}),3);await press('없는 색은 접시에서 만들면 돼. 칠하러 가자!');leave()}
+  gWork.innerHTML+=paintBlob(CX,CY,WR-26,blend({y:1,b:1}),3);await press('없는 색은 접시에서 만들어. 가자!');leave()}
 
 // 단계 고르기: 만들어 본 것은 색이 있고, 아직인 것은 선만 있다. 하던 단계에 붓이 놓인다
 function icon(s,on){const S=STEPS[s],c=x=>on?x:'#fff';if(THING[S.icon]){const g=S.acts.find(a=>a[1].thing===S.icon)[1];let h=THING[S.icon](c(blend(g.to)));if(!on)h=h.replace(/fill="#(FCD202|5DA82E)"/g,'fill="#fff"');return h}
