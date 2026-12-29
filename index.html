@@ -8,7 +8,9 @@
 <link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
 <link rel="stylesheet" href="/kids-hub/shared/tt.css">
 <style>
-:root{--tt-bg:#D9E3DE;--tt-ink:#3B4744;--tt-track:#B9C8C1}
+:root{--tt-bg:#D9E3DE;--tt-ink:#3B4744;--tt-track:#B9C8C1;--top:var(--tt-sys)}
+/* 위 여백(가로): iPadOS 27은 시계 줄(32px)의 두 배인 64px까지 화면을 흐리게 덮는다. 그 아래 4px부터 단추를 놓는다. 안전 영역을 모를 때도 68px. 세로와 휴대폰은 --tt-sys 그대로 */
+@media (orientation:landscape) and (min-height:501px){:root{--top:max(68px,calc(env(safe-area-inset-top,0px)*2 + 4px))}}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--tt-bg);color:var(--tt-ink);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -18,9 +20,9 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 
 /* 그림 고르기 */
 #pick{height:100%;--ink:#26302D;--side:164px}
-#pick header{position:fixed;z-index:3;left:16px;top:var(--tt-sys);display:flex;gap:4px}
-#mix{position:fixed;z-index:3;right:20px;top:calc(var(--tt-sys) - 4px);width:112px;height:80px;transition:transform var(--tt-press) var(--tt-ease)}#mix:active{transform:scale(.94)}#mix svg{width:100%;height:100%;display:block;overflow:visible}
-#up{position:fixed;z-index:3;left:16px;top:calc(var(--tt-sys) + 72px);width:68px;height:68px}
+#pick header{position:fixed;z-index:3;left:16px;top:var(--top);display:flex;gap:4px}
+#mix{position:fixed;z-index:3;right:20px;top:calc(var(--top) - 4px);width:112px;height:80px;transition:transform var(--tt-press) var(--tt-ease)}#mix:active{transform:scale(.94)}#mix svg{width:100%;height:100%;display:block;overflow:visible}
+#up{position:fixed;z-index:3;left:16px;top:calc(var(--top) + 72px);width:68px;height:68px}
 .sheet{display:block;position:relative;aspect-ratio:1200/896;background:#fff;box-shadow:0 2px 10px rgba(40,60,54,.18)}
 .sheet>img,.pad img{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pad{position:relative;display:block;aspect-ratio:1200/896;background:#fff;box-shadow:0 0 0 1.5px var(--ink),4px 4px 0 0 #fff,4px 4px 0 1.5px var(--ink),8px 8px 0 0 #fff,8px 8px 0 1.5px var(--ink);transition:transform var(--tt-press) var(--tt-ease)}
@@ -29,15 +31,15 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 .peg{position:absolute;top:1px;left:50%;width:20px;height:38px;margin-left:-10px;z-index:2;pointer-events:none}
 
 /* 처음: 그림 여섯 자리. 칠한 것은 걸린 묶음, 아직인 것은 새 종이 묶음. 자리는 늘 같다 */
-#home{height:100%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;padding:calc(var(--tt-sys) + 76px) 0 28px}
+#home{height:100%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;padding:calc(var(--top) + 76px) 0 28px}
 .spot{position:relative;display:grid;justify-items:center;align-content:start;padding-top:28px}
-.spot>button{position:relative;display:block;width:min(calc((100vw - 200px)/3),calc((100dvh - 250px)/2*1.339))}
+.spot>button{position:relative;display:block;width:min(calc((100vw - 200px)/3),calc((100dvh - 222px - var(--top))/2*1.339))}
 .spot .sheet{position:absolute;inset:0;transform-origin:50% 0;rotate:var(--r)}.spot .sheet:last-of-type{position:relative;inset:auto}
 .spot>button{transition:transform var(--tt-press) var(--tt-ease)}.spot>button:active{transform:scale(.97)}
 
 /* 그림 하나의 벽: 위는 빨랫줄, 아래 선반에 새 종이와 바구니 */
 #room{height:100%;display:flex;flex-direction:column}
-#wall{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(var(--n),1fr);align-content:safe center;padding:calc(var(--tt-sys) + 8px) 16px 20px var(--side)}
+#wall{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(var(--n),1fr);align-content:safe center;padding:calc(var(--top) + 8px) 16px 20px var(--side)}
 #wall.many{align-content:start}
 .hang{position:relative;padding:28px 14px 14px;display:grid;justify-items:center}
 .hang button{width:min(100%,var(--w));transform-origin:50% 0;rotate:var(--r);transition:transform var(--tt-press) var(--tt-ease)}.hang button:active{transform:scale(.97)}
@@ -56,37 +58,36 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 @media (prefers-reduced-motion:reduce){.tidy .hang button{animation:none}.fly{transition:none}}
 @media (orientation:portrait){
   #pick{--side:8px}
-  #home{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);padding:calc(var(--tt-sys) + 68px) 0 20px}
+  #home{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);padding:calc(var(--top) + 68px) 0 20px}
   .spot{align-content:center}
   .spot>button{width:min(calc((100vw - 60px)/2),calc((100dvh - 300px)/3*1.339))}
-  #up{top:var(--tt-sys);left:auto;right:16px}
-  #wall{padding:calc(var(--tt-sys) + 76px) 8px 16px}
+  #up{top:var(--top);left:auto;right:16px}
+  #wall{padding:calc(var(--top) + 76px) 8px 16px}
   .hang{padding:28px 8px 10px}
   #shelf{height:158px;gap:14px;padding:0 18px max(env(safe-area-inset-bottom),12px)}
   #shelf .pad{width:138px}#box{width:104px;height:104px}#kept button{width:128px}#kept{gap:14px}
 }
 
 /* 칠하기 */
-#draw{height:100%;display:grid;grid-template-columns:140px 1fr;padding:var(--tt-sys) var(--tt-s3) var(--tt-s2) var(--tt-s2);column-gap:var(--tt-s2)}
+#draw{height:100%;display:grid;grid-template-columns:140px 1fr;padding:var(--top) var(--tt-s3) var(--tt-s2) var(--tt-s2);column-gap:var(--tt-s2)}
 #tools{display:flex;flex-direction:column;justify-content:space-between;min-height:0}
-/* 문과 멈춤까지 열 줄: 낮은 화면(Safari 주소줄)에서도 잘리지 않게 줄 높이만 조금 줄임 */
-#tools .pair>button,#colors button{height:min(var(--tt-tap),calc((100dvh - 130px)/9));width:68px;transition:transform var(--tt-press) var(--tt-ease)}
+#tools .pair>button,#colors button{height:var(--tt-tap);width:68px;transition:transform var(--tt-press) var(--tt-ease)}
 #tools .pair>button:active,#colors button:active{transform:scale(.92)}
 #colors{display:grid;grid-template-columns:68px 68px;gap:4px}
 .pair{gap:4px}
-#colors canvas{width:68px;height:62px;object-fit:contain}#rub canvas{width:64px;height:58px}#colors canvas,#rub canvas{max-height:100%;display:block;margin:auto;object-fit:contain}
+#colors canvas{width:68px;height:62px;object-fit:contain}#colors canvas{max-height:100%;display:block;margin:auto;object-fit:contain}
 .pair{display:flex}
-#brushes{gap:0}#tools #brushes button{width:46.6px}#brushes canvas{width:46px;height:58px;max-height:100%;object-fit:contain;display:block;margin:auto}
+#brushes,#fix{gap:0}#tools #brushes button,#tools #fix button{width:46.6px}#brushes canvas,#fix canvas{width:46px;height:58px;max-height:100%;object-fit:contain;display:block;margin:auto}
 #brushes:not(:has([hidden])) button{width:35px!important}#brushes:not(:has([hidden])) canvas{margin:auto -5.5px}
-#plate{width:140px;height:min(134px,calc((100dvh - 130px)/4.5));touch-action:none;object-fit:contain;display:block}
-#mine{gap:0}#tools #mine button{width:46.6px;height:min(54px,calc((100dvh - 130px)/10.5))}#mine canvas{width:46px;height:42px;display:block;margin:auto}
+#plate{width:140px;touch-action:none;object-fit:contain;display:block}
+#mine{gap:0}#tools #mine button{width:46.6px}#mine canvas{width:46px;height:42px;display:block;margin:auto}
 #top{flex-wrap:wrap}
 #desk{position:relative;overflow:hidden;min-width:0;min-height:0;touch-action:none;margin:-12px -12px -12px 0}
 #paper{position:absolute;aspect-ratio:auto;transform-origin:0 0;touch-action:none}
 #paper canvas,#paper img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #paper img{mix-blend-mode:multiply}
 @media (orientation:portrait){
-  #draw{grid-template-columns:1fr;grid-template-rows:var(--tt-tap) 1fr auto;padding:var(--tt-sys) var(--tt-s2) max(env(safe-area-inset-bottom),20px)}
+  #draw{grid-template-columns:1fr;grid-template-rows:var(--tt-tap) 1fr auto;padding:var(--top) var(--tt-s2) max(env(safe-area-inset-bottom),20px)}
   #tools{display:contents}
   #top{order:0;justify-content:space-between}
   #desk{order:1;margin:0 calc(var(--tt-s2)*-1)}
@@ -95,7 +96,36 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
   #colors button,#colors canvas{width:100%}#colors canvas{height:auto;max-width:62px}
   .mixing{align-items:center;gap:6px 0}.mixing #colors{grid-template-columns:repeat(3,64px);width:auto;order:-3;margin:0}#plate{order:-2;width:116px;height:112px}#mine{order:-1;flex-direction:column}#tools #mine button{height:40px}
 }
-@media (orientation:landscape){#low{display:contents}}
+@media (orientation:landscape){
+#low{display:contents}
+/* --room: 단추를 놓을 수 있는 높이(맨 아래 36px은 늘 비운다). --p 접시, --h 단추 한 줄. 가까운 것끼리 묶고 남는 자리는 아래로 */
+#draw{--room:calc(100dvh - var(--top) - 36px);--p:min(134px,calc(var(--room)*.2));--h:min(64px,calc((var(--room) - 120px)/9))}
+#draw:has(.mixing){--h:min(64px,calc((var(--room) - var(--p) - 178px)/6))}
+#tools{justify-content:flex-start}
+#tools .pair>button,#colors button{height:var(--h)}
+#colors{margin-top:12px}#mine,#plate{margin-top:8px}#brushes{margin-top:16px}#fix{margin-top:4px}
+#tools #mine button{height:min(54px,var(--h))}
+#plate{height:var(--p)}
+/* 오른손: 팔레트는 오른쪽 140, 문·멈춤·뒤로·인쇄·되돌리기는 왼쪽 68 */
+.right #draw{--h:min(68px,calc((var(--room) - 44px)/9));grid-template-columns:68px 1fr 140px;column-gap:8px;padding:var(--top) 12px 12px 8px}
+.right #draw:has(.mixing){--h:min(68px,calc((var(--room) - var(--p) - 102px)/6))}
+.right #tools{display:contents}
+.right #top{grid-area:1/1;flex-direction:column;flex-wrap:nowrap;align-items:center;min-height:0}
+.right #top .tt-bar-btns{flex-direction:column;gap:4px}
+.right #desk{grid-area:1/2;margin:-12px -6px}
+.right #low{grid-area:1/3;display:flex;flex-direction:column;min-height:0}
+.right #colors{margin-top:0}
+.right #brushes,.right #fix{display:grid;grid-template-columns:68px 68px;gap:4px}
+.right #brushes button,.right #fix button{width:68px!important}
+.right #brushes canvas,.right #fix canvas{width:54px;height:68px;margin:auto!important}
+.right #top>#undo{height:var(--tt-tap);width:68px;margin:auto 0}}
+#drip{position:fixed;z-index:6;left:-18px;top:-25px;width:36px;pointer-events:none}#drip svg{display:block;overflow:visible}
+/* 섞은 색 쓰기 안내: 어두운 바탕, 고리, 선생님 손 */
+#tour{position:fixed;inset:0;z-index:5;width:100%;height:100%;pointer-events:none}
+#paper .fade{animation:gone .7s both}@keyframes gone{to{opacity:0}}
+.turn{position:fixed;inset:0;z-index:6;display:grid;place-items:center;pointer-events:none;color:#26302D;font:400 min(130px,13vw)/1 var(--tt-ko);-webkit-text-stroke:22px #fff;paint-order:stroke fill;animation:turn 1.5s ease-out both}
+@keyframes turn{0%{opacity:0;transform:scale(.6)}18%{opacity:1;transform:scale(1.06)}28%,72%{opacity:1;transform:none}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.turn{animation-name:fade}@keyframes fade{0%,100%{opacity:0}15%,75%{opacity:1}}}
 #sheetprint{display:none}
 /* iPad는 가로 인쇄(@page landscape)를 무시하므로, 그림을 옆으로 돌려 세로 종이에 채운다. 종이를 돌리면 가로 한 장 */
 @media print{@page{size:A4;margin:10mm}
@@ -116,12 +146,12 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
     <div id="low">
       <div id="colors"></div><canvas id="plate" width="280" height="268" role="img" aria-label="섞는 접시" hidden></canvas><div class="pair" id="mine" hidden></div>
       <div class="pair" id="brushes"><button class="b" data-b="0" aria-label="굵은 붓"><canvas width="92" height="116"></canvas></button><button class="b" data-b="1" aria-label="중간 붓"><canvas width="92" height="116"></canvas></button><button class="b" data-b="2" aria-label="가는 붓"><canvas width="92" height="116"></canvas></button><button class="b" data-b="3" aria-label="점 붓" hidden><canvas width="92" height="116"></canvas></button></div>
-      <div class="pair"><button id="rub" aria-label="지우개"><canvas width="128" height="116"></canvas></button>
+      <div class="pair" id="fix"><button id="rub" aria-label="지우개"><canvas width="92" height="116"></canvas></button><button id="sip" aria-label="스포이드"><canvas width="92" height="116"></canvas></button>
       <button id="undo" aria-label="되돌리기"><svg class="i" viewBox="0 0 24 24"><path d="M8.5 4.5 4 9l4.5 4.5M4 9h10a5.5 5.5 0 0 1 0 11H9"/></svg></button></div>
     </div>
   </div>
   <div id="desk"><div id="paper" class="sheet"><canvas id="c" width="1200" height="896"></canvas><img id="line" alt=""></div></div>
 </main>
 <div id="sheetprint"><img alt=""></div>
-<script src="mix.js"></script><script src="paint.js"></script><script src="music.js"></script>
+<script src="mix.js"></script><script src="people.js"></script><script src="paint.js"></script><script src="guide.js"></script><script src="music.js"></script>
 </body></html>
