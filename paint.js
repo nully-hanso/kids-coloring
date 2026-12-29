@@ -122,9 +122,9 @@ function move(t,b){if(moving)return;moving=true; // 두 번 눌러 옆 그림까
   requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transformOrigin='0 0';f.style.transform=`translate(${r.left-from.left}px,${r.top-from.top}px) scale(${r.width/from.width})`}));
   setTimeout(()=>{f.remove();to.style.opacity='';moving=false},440)}
 const list=()=>room<0?home():show();
-// 색 섞기 입구: 물감 일곱 자리가 단계 일곱. 마친 단계만 색이 찬다
-{const d=shelf.all.done,C=['#3B8B4C','#E8650F','#F196B7','#FCD202','#0D5AC9','#8A5230','#E82721'],P=[[20,42],[30,21],[50,12],[71,13],[90,25],[96,44],[80,58]];
-$('#mix').innerHTML=`<svg viewBox="0 0 112 80"><path d="M56 3C88 3 109 20 109 41 109 62 90 76 72 75 60 74 62 62 53 60 43 58 40 68 28 66 12 63 3 53 3 40 3 18 26 3 56 3Z" fill="#FBFAF6" stroke="#26302D" stroke-width="3" stroke-linejoin="round"/><ellipse cx="55" cy="40" rx="9" ry="7" fill="#D9E3DE" stroke="#26302D" stroke-width="2.500"/>${P.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="8.500" fill="${d.includes(i+1)?C[i]:'#fff'}" stroke="#26302D" stroke-width="2.500"/>`).join('')}</svg>`;$('#mix').onclick=()=>location.href='mix.html'+location.search}
+// 색 섞기 입구: 물감 자리가 단계(보여 주는 차례대로). 마친 단계만 색이 찬다
+{const d=shelf.all.done,C=[[1,'#3B8B4C'],[2,'#E8650F'],[3,'#F196B7'],[4,'#FCD202'],[5,'#0D5AC9'],[6,'#8A5230'],[8,'#F7C2A0'],[7,'#E82721']],P=[[19,45],[24,26],[40,14],[59,12],[78,16],[93,29],[97,47],[82,60]];
+$('#mix').innerHTML=`<svg viewBox="0 0 112 80"><path d="M56 3C88 3 109 20 109 41 109 62 90 76 72 75 60 74 62 62 53 60 43 58 40 68 28 66 12 63 3 53 3 40 3 18 26 3 56 3Z" fill="#FBFAF6" stroke="#26302D" stroke-width="3" stroke-linejoin="round"/><ellipse cx="55" cy="40" rx="9" ry="7" fill="#D9E3DE" stroke="#26302D" stroke-width="2.500"/>${P.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="8" fill="${d.includes(C[i][0])?C[i][1]:'#fff'}" stroke="#26302D" stroke-width="2.500"/>`).join('')}</svg>`;$('#mix').onclick=()=>location.href='mix.html'+location.search}
 $('#box').onclick=()=>{tidy=!tidy;show()};$('#up').onclick=home;
 function pick(){loading++;finish();const t=item;item=null;
   if(t?.raw&&cells){if(blank(t.raw))drop(t);else t.thumb=thumb($('#c'),linePic)}

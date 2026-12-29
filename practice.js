@@ -6,6 +6,7 @@ function blob(x,y,r,seed=1,k=.04,n=9){const p=[];for(let i=0;i<n;i++){const a=i/
 const paintBlob=(x,y,r,fill,seed)=>`<path d="${blob(x,y,r,seed)}" fill="${fill}" ${line()}/><path d="M${x-r*.5} ${y-r*.28}q${r*.18} ${-r*.36} ${r*.52} ${-r*.4}" fill="none" stroke="#fff" stroke-width="${r*.12}" stroke-linecap="round" opacity=".75"/>`;
 const DROP='M0-30C10-14 20-4 20 9A20 20 0 0 1-20 9C-20-4-10-14 0-30Z';
 
+const SMILE=`<circle cx="-17" cy="6" r="4.500" fill="${INK}"/><circle cx="17" cy="6" r="4.500" fill="${INK}"/><path d="M-13 22Q0 34 13 22" fill="none" ${line()}/>`;
 // 만들어 볼 것: 물감 색을 받아 그 색으로 그린다. 가운데가 0,0, 반지름 60쯤
 const THING={
   잎:c=>`<path d="M-44 34C-54-18-14-50 46-46 52 14 16 50-34 38Z" fill="${c}" ${line()}/><path d="M-54 48Q-18 10 22-22M-22 18l-2-26M0-2l26 2" fill="none" ${line()}/>`,
@@ -15,10 +16,13 @@ const THING={
   물방울:c=>`<path d="M0-56C22-26 42-4 42 18A42 40 0 0 1-42 18C-42-4-22-26 0-56Z" fill="${c}" ${line()}/><path d="M-24 18q2 18 18 22" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".85"/>`,
   곰:c=>`<circle cx="-34" cy="-32" r="17" fill="${c}" ${line()}/><circle cx="34" cy="-32" r="17" fill="${c}" ${line()}/><circle r="48" fill="${c}" ${line()}/><ellipse cy="17" rx="21" ry="16" fill="#fff" ${line()}/><path d="M-6 10h12L0 17Z" fill="${INK}" ${line(3)}/><path d="M0 17v7" ${line(3)}/><circle cx="-19" cy="-8" r="4.500" fill="${INK}"/><circle cx="19" cy="-8" r="4.500" fill="${INK}"/>`,
   복숭아:c=>`<path d="M0-34C20-54 56-38 52 2 48 34 18 52 0 52S-48 34-52 2C-56-38-20-54 0-34Z" fill="${c}" ${line()}/><path d="M0-34Q14 4 0 34M0-36C-4-56-26-62-40-54-32-38-14-34 0-36Z" fill="none" ${line()}/><path d="M0-36C-4-56-26-62-40-54-32-38-14-34 0-36Z" fill="#5DA82E" ${line()}/>`,
+  얼굴:c=>`<circle cx="-46" cy="4" r="11" fill="${c}" ${line()}/><circle cx="46" cy="4" r="11" fill="${c}" ${line()}/><circle r="47" fill="${c}" ${line()}/><path d="M-47 0C-56-40-28-60 0-60S56-40 47 0C38-6 30-16 26-28 8-14-20-14-34-26-36-14-40-6-47 0Z" fill="#5A3A28" ${line()}/>`+SMILE,
+  얼굴2:c=>`<circle cx="-46" cy="6" r="11" fill="${c}" ${line()}/><circle cx="46" cy="6" r="11" fill="${c}" ${line()}/><circle r="47" fill="${c}" ${line()}/><path d="M-45-12C-58-28-46-44-36-42-34-58-14-62-6-54 4-64 24-60 26-49 42-52 54-32 45-12 34-16 30-24 28-30 10-24-12-24-28-30-30-22-36-14-45-12Z" fill="#2E2E33" ${line()}/>`+SMILE,
 };
 const G=(name,thing,start,to,use,tail='')=>({kind:'rub',name,thing,start:norm(start),to:norm(to),use,say:tail});
 const 초록=G('초록','잎',{y:1},{y:1,b:1},'yb'),주황=G('주황','귤',{y:1},{y:1,r:1},'yr'),보라=G('보라','포도',{r:1},{r:1,b:1},'rb'),분홍=G('분홍','꽃',{r:1},{r:1,w:2},'rw'),하늘=G('하늘색','물방울',{b:1},{b:1,w:4},'bw'),
   갈색=G('갈색','곰',{r:1,y:1},{r:2,y:2,b:1},'ryb'),살구=G('살구색','복숭아',{r:1,y:1},{r:1,y:1,w:3},'ryw');
+const 피부=(thing,mid,to,last)=>({...G('피부색',thing,{y:1},to,'yr'+last),mid:norm(mid),last}),밝은=피부('얼굴',{r:1,y:1},{r:1,y:1,w:8},'w'),짙은=피부('얼굴2',{r:1.3,y:1},{r:1.3,y:1,b:.4},'b');
 const C=(i,n)=>({kind:'cell',i,name:n});
 // 단계: 장면 차례. say 말, demo 시범, lead 한 동작씩 이끌기, solo 혼자
 const STEPS=[null,
@@ -28,7 +32,10 @@ const STEPS=[null,
   {who:'I',icon:'셋',ring:[2,6,10],acts:[['say','이번엔 물감을 한 방울씩 떨어뜨려.'],['demo',C(2,'주황'),'빈 방울을 보고 똑같이 채워.'],['lead',C(2,'주황'),'네 차례야. 빈 방울을 채워 보자.'],['solo',C(6,'보라'),'다음 칸은 혼자 채워 봐.'],['solo',C(10,'초록'),'마지막 칸이야.']]},
   {who:'I',icon:'열둘',ring:[1,3,5,7,9,11],full:[2,6,10],acts:[['say','한 색을 더 많이 넣으면 어떻게 될까?'],['demo',C(1,'노란 주황'),'노랑 세 방울, 빨강 한 방울.'],['lead',C(1,'노란 주황'),'네 차례야.'],...[[3,'빨간 주황'],[5,'빨간 보라'],[7,'파란 보라'],[9,'청록'],[11,'연두']].map(([i,n],k)=>['solo',C(i,n),k?'이 칸도 채워 봐.':'나머지는 혼자 채워 봐.'])]},
   {who:'I',icon:'곰',acts:[['say','주황에 파랑을 조금 넣으면 갈색이 돼.'],['demo',갈색,'파랑은 조금만.'],['lead',갈색,'네 차례야. 갈색 곰을 만들어 보자.'],['solo',갈색,'혼자 한 번 더.'],['solo',살구,'복숭아와 똑같은 색을 만들어 봐.']]},
-  {who:'S',icon:'점',acts:[['say','나는 쇠라야. 점을 찍어서 그림을 그렸어.'],['demo',{kind:'dot',name:'주황'},'빨강 점을 찍으면 멀리서는 무슨 색일까?'],['lead',{kind:'dot',name:'주황'},'네 차례야. 왼쪽 귤을 콕콕 눌러 봐.'],['solo',{kind:'dot',name:'빨강',all:true},'더 많이 찍으면 무슨 색일까?']]}];
+  {who:'S',icon:'점',acts:[['say','나는 쇠라야. 점을 찍어서 그림을 그렸어.'],['demo',{kind:'dot',name:'주황'},'빨강 점을 찍으면 멀리서는 무슨 색일까?'],['lead',{kind:'dot',name:'주황'},'네 차례야. 왼쪽 귤을 콕콕 눌러 봐.'],['solo',{kind:'dot',name:'빨강',all:true},'더 많이 찍으면 무슨 색일까?']]},
+  {who:'I',icon:'얼굴',acts:[['say','피부색은 사람마다 달라. 만들어 볼까?'],['demo',밝은,'노랑에 빨강, 그다음 하양.'],['lead',밝은,'네 차례야. 노랑에 빨강부터 문질러 봐.'],['solo',밝은,'혼자 한 번 더.'],['lead',짙은,'이번엔 빨강 다음에 파랑을 조금만.'],['solo',짙은,'혼자 한 번 더.']]}];
+// 보여 주는 차례. 단계 번호는 기록에 남으므로 새 단계는 뒤에 붙이고 여기서 자리만 정한다. 점 찍기가 마지막
+const WAY=[1,2,3,4,5,6,8,7],after=s=>WAY[WAY.indexOf(s)+1];
 
 // 자리: 어느 단계에서나 같다. 노랑 12시, 빨강 4시, 파랑 8시, 하양 2시, 목표 6시, 섞는 접시는 한가운데
 const CX=400,CY=372,at=(i,r=262)=>[CX+Math.sin(i*Math.PI/6)*r,CY-Math.cos(i*Math.PI/6)*r],SPOT={y:at(0),r:at(4),b:at(8),w:at(2)},PR=66,WR=150;
@@ -103,9 +110,9 @@ async function showPick(c,real=true){look(paintSpot(c));await glide([[hx,hy],SPO
 // 거의 닿았으면 나머지는 저절로 옮겨 가서 목표와 똑같은 색이 된다
 async function land(){const a=p;for(let t=0;t<1;){t=Math.min(1,t+.06);p=norm(Object.fromEntries([...ORDER].map(k=>[k,lerp(a[k],goal.to[k],t)])));trail=[];drawWork();await frame()}}
 async function demo(){
-  if(goal.kind==='rub'){const c=advise(p,goal.to,goal.use);await showPick(c);await wait(350);look(workSpot(),goalSpot);await glide([[hx,hy],loops(1,95)[0]],600,brush);trail=[];put=[hx,hy,now()];
-    const L1=loops(9,95);for(let i=1;i<L1.length&&!same(p,goal.to);i++){await glide([L1[i-1],L1[i]],80,(x,y)=>{smear(x,y);brush(x,y)})}
-    for(let i=0;i<3;i++)await glide([[hx,hy],[hx+22,hy-10]],160,(x,y)=>{smear(x,y);brush(x,y)});await land();drawGoal(true)}
+  if(goal.kind==='rub'){for(let c;!same(p,goal.to)&&(c=toward(p,goal,held));){await showPick(c);await wait(350);look(workSpot(),goalSpot);await glide([[hx,hy],loops(1,95)[0]],600,brush);trail=[];put=[hx,hy,now()];
+    const L1=loops(9,95);for(let i=1;i<L1.length&&!same(p,goal.to)&&toward(p,goal,held)===c;i++){await glide([L1[i-1],L1[i]],80,(x,y)=>{smear(x,y);brush(x,y)})}
+    }for(let i=0;i<3;i++)await glide([[hx,hy],[hx+22,hy-10]],160,(x,y)=>{smear(x,y);brush(x,y)});await land();drawGoal(true)}
   if(goal.kind==='cell'){let c;while(c=cellLeft()){if(held!==c){await showPick(c);await wait(250)}look(workSpot());const k=recipe.findIndex((r,j)=>r===c&&!drops[j]);await glide([[hx,hy],dropAt(k,recipe.length)],600,brush);await poke();await drop(hx,hy);await wait(300)}await finishCell()}
   if(goal.kind==='dot'){await showPick('r');await wait(250);look(workSpot(),[585,234,150]);for(const[x,y]of[[160,210],[270,290],[230,180],[160,300],[280,210]]){if(share()>.36)break;await glide([[hx,hy],[x,y]],420,brush);await poke();stamp(x,y);await wait(420)}}
   await wait(900);look();await glide([[hx,hy],[120,670]],500)}
@@ -115,12 +122,12 @@ function smear(x,y){if(!held||Math.hypot(x-CX,y-CY)>WR*1.15){put=null;return}if(
 
 function reset(){held=null;trail=[];put=null;drops=[];if(goal.kind==='dot'){red=new Set;goal.use='r'}if(goal.kind==='rub')p=goal.start;if(goal.kind==='cell'){recipe=rec(goal.i);goal.use='yrb';filled[goal.i]=false;drawCells()}else gCells.innerHTML='';drawPaints();drawWork();drawGoal();brush();off()}
 const reached=()=>goal.kind==='rub'?same(p,goal.to):goal.kind==='cell'?!cellLeft():goal.all?share()>.95:share()>.3;
-const next=()=>goal.kind==='rub'?advise(p,goal.to,goal.use,held):goal.kind==='cell'?(recipe.some((c,j)=>c===held&&!drops[j])?held:cellLeft()):'r';
+const next=()=>goal.kind==='rub'?toward(p,goal,held):goal.kind==='cell'?(recipe.some((c,j)=>c===held&&!drops[j])?held:cellLeft()):'r';
 // 이끌기: 집을 물감이 먼저 돋보이고, 집으면 문지를 곳이 돋보인다
 function lead(){if(!guide)return look();const c=next();if(!c||reached())return look();held===c?look(...goal.kind==='rub'?[workSpot(),goalSpot]:goal.kind==='dot'?[workSpot(),[585,234,150]]:[workSpot()]):look(paintSpot(c))}
 let guide=false,mine=false,settled=null;
 function judge(){if(!mine)return;if(reached()){mine=false;settled?.();return}const c=next();
-  if(goal.kind==='rub'&&held&&c&&c!==held&&!same(p,goal.start)){const one=[...ORDER].find(k=>p[k]>.93);tell((one?PAINTS[one]+'이 됐네.':'조금 지나갔네.')+` ${PAINTS[c]}을 문질러 볼까?`);look(paintSpot(c));return}lead()}
+  if(goal.kind==='rub'&&held&&c&&c!==held&&!same(p,goal.start)){const one=[...ORDER].find(k=>p[k]>.93);tell((c===goal.last&&p[c]<goal.to[c]?'이제':one?PAINTS[one]+'이 됐네.':'조금 지나갔네.')+` ${PAINTS[c]}을 문질러 볼까?`);look(paintSpot(c));return}lead()}
 // 가만히 있으면 할 곳에 고리가 뜬다. 문지를 차례면 고리가 문지르는 길을 따라 돈다. 손은 시범에서만 나온다
 async function nudge(){const id=run;for(;;){await wait(500);if(id!==run||!mine)return;if(down||now()-lastTouch<(guide?4500:9000))continue;const c=next();if(!c)continue;const t=lastTouch;
   if(goal.kind==='rub'&&held===c){look();await glide(loops(2),2400,null,ring);off();if(t===lastTouch&&mine)lead()}else look(held===c?workSpot():paintSpot(c));
@@ -143,9 +150,9 @@ async function play(s,a=0,showAgain=false){run++;pressed=null;mine=false;down=fa
     if(k==='demo'){goal=g;reset();tell(t);await wait(500);await demo();if(g.kind==='cell')filled[g.i]=false;await press(g.kind==='rub'?ga(g.name)+' 됐지?':'봤지?')}
     if(k==='lead'||k==='solo')await turn(g,t,k==='lead')}
   if(id!==run)return;finish(s)}
-function finish(s){const v=shelf.all,done=[...new Set([...v.done,s])],open=!v.open&&[1,2,3].every(k=>done.includes(k));shelf.put({done,at:[s<7?s+1:1,0],open:v.open||open,dots:v.dots||s===7});if(open)return opening();s<7?play(s+1):picker()}
-$('#again').onclick=()=>{if(step<8)act<2?play(step,1):play(step,act,true)};
-$('#skip').onclick=()=>{if(step>7)return leave();const S=STEPS[step],k=S.acts[act][0];const i=S.acts.findIndex(a=>a[0]==='lead');k==='say'||k==='demo'?play(step,i):step<7?play(step+1):picker()}; // 시범이면 내 차례로, 내 차례면 다음 단계로
+function finish(s){const v=shelf.all,done=[...new Set([...v.done,s])],open=!v.open&&[1,2,3].every(k=>done.includes(k));shelf.put({done,at:[after(s)||1,0],open:v.open||open,dots:v.dots||s===7});if(open)return opening();after(s)?play(after(s)):picker()}
+$('#again').onclick=()=>{if(step)act<2?play(step,1):play(step,act,true)};
+$('#skip').onclick=()=>{if(!step)return leave();const S=STEPS[step],k=S.acts[act][0];const i=S.acts.findIndex(a=>a[0]==='lead');k==='say'||k==='demo'?play(step,i):after(step)?play(after(step)):picker()}; // 시범이면 내 차례로, 내 차례면 다음 단계로
 
 let down=false;const pt=e=>{const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(st.getScreenCTM().inverse());return[q.x,q.y]};
 st.onpointerdown=e=>{if(!mine||down)return;down=e.pointerId;lastTouch=now();off();try{st.setPointerCapture(e.pointerId)}catch{}const[x,y]=pt(e);
@@ -153,11 +160,11 @@ st.onpointerdown=e=>{if(!mine||down)return;down=e.pointerId;lastTouch=now();off(
   if(goal.kind==='cell'){const[a,b]=at(goal.i);if(held&&(Math.hypot(x-CX,y-CY)<WR+16||Math.hypot(x-a,y-b)<74)){brush(x,y);const c=held;setTimeout(()=>mine&&held===c&&brush(...SPOT[c]),260);drop(x,y).then(ok=>{if(ok===false)tell(`빈 방울은 ${PAINTS[cellLeft()]}이야.`);judge()})}return}
   if(goal.kind==='dot'){if(held&&stamp(x,y)){brush(x,y);judge()}return}
   if(held){trail=[];smear(x,y);brush(x,y);look()}};
-st.onpointermove=e=>{if(down!==e.pointerId||!mine)return;const[x,y]=pt(e);if(goal.kind==='rub'&&held){smear(x,y);if(put)brush(x,y);if(guide&&same(p,goal.to)){down=false;put=null;judge()}}}; // 이끌 때는 닿으면 바로 멈춰 주고, 혼자 할 때는 손을 떼야 본다
+st.onpointermove=e=>{if(down!==e.pointerId||!mine)return;const[x,y]=pt(e);if(goal.kind==='rub'&&held){smear(x,y);if(put)brush(x,y);if(guide&&(same(p,goal.to)||goal.mid&&held!==goal.last&&based(p,goal))){down=false;put=null;judge()}}}; // 이끌 때는 닿으면 바로 멈춰 주고, 혼자 할 때는 손을 떼야 본다
 st.onpointerup=st.onpointercancel=e=>{if(down!==e.pointerId)return;down=false;lastTouch=now();put=null;trail=[];if(mine&&goal.kind==='rub'){drawWork();judge()}};
 
 // 새 팔레트가 열리는 장면: 열두 색 가운데 일곱이 접시로 모여 섞이고, 다섯이 남는다
-async function opening(){run++;step=8;$('#pick').hidden=true;$('#play').hidden=false;$('#who').innerHTML=ITTEN;goal={kind:'none',use:''};build();
+async function opening(){run++;step=0;$('#pick').hidden=true;$('#play').hidden=false;$('#who').innerHTML=ITTEN;goal={kind:'none',use:''};build();
   const OLD=['#E82721','#FF7F11','#FCD202','#8FCB2E','#1F8A4C','#5BBCEB','#0D5AC9','#8B3FB0','#F5779F','#FFC79A','#8A5230','#2E2E33'],KEEP={0:4,2:0,6:8,11:10};
   gWork.innerHTML=`<circle cx="${CX}" cy="${CY}" r="${WR}" fill="#EFEDE4" stroke="#C9CBC0" stroke-width="4"/>`;const g=OLD.map((c,i)=>{const[x,y]=at(i),e=add('g',{},gPaint);e.innerHTML=paintBlob(0,0,50,c,i);return{e,x,y,i,keep:KEEP[i]}});const put=(o,x,y,s)=>o.e.setAttribute('transform',`translate(${x} ${y}) scale(${s})`);g.forEach(o=>put(o,o.x,o.y,1));
   await press('이제 섞을 줄 아니까, 이만큼만 있으면 돼.');
@@ -166,10 +173,10 @@ async function opening(){run++;step=8;$('#pick').hidden=true;$('#play').hidden=f
   gWork.innerHTML+=paintBlob(CX,CY,WR-26,blend({y:1,b:1}),3);await press('없는 색은 섞으면 돼. 칠하러 가자!');leave()}
 
 // 단계 고르기: 만들어 본 것은 색이 있고, 아직인 것은 선만 있다. 하던 단계에 붓이 놓인다
-function icon(s,on){const S=STEPS[s],c=x=>on?x:'#fff';if(THING[S.icon]){const g=S.acts.find(a=>a[1].thing===S.icon)[1];let h=THING[S.icon](c(blend(g.to)));if(!on)h=h.replace(/fill="#(FCD202|5DA82E)"/g,'fill="#fff"');return h}
+function icon(s,on){const S=STEPS[s],c=x=>on?x:'#fff';if(THING[S.icon]){const g=S.acts.find(a=>a[1].thing===S.icon)[1];let h=THING[S.icon](c(blend(g.to)));if(!on)h=h.replace(/fill="#(FCD202|5DA82E|5A3A28)"/g,'fill="#fff"');return h}
   if(S.icon==='점')return`<circle r="50" fill="#fff" ${line()}/>`+sites.filter((_,i)=>i%3===0).map(([x,y],i)=>`<circle cx="${x*.33}" cy="${y*.33}" r="4.200" fill="${on?(i%3?TUBE.y:TUBE.r):'#fff'}" stroke="${on?'none':INK}" stroke-width="1.200"/>`).join('');
   const all=S.icon==='셋'?[0,2,4,6,8,10]:[...Array(12).keys()];return all.map(i=>{const r=S.icon==='셋'?15:11.5,a=i*Math.PI/6;return`<circle cx="${Math.sin(a)*46}" cy="${-Math.cos(a)*46}" r="${r}" fill="${c(i%4?blend(sum(rec(i))):TUBE['yrb'[i/4]])}" ${line(3.5)}/>`}).join('')}
-function picker(){run++;teach(false);$('#play').hidden=true;$('#pick').hidden=false;const v=shelf.all,d=new Set(v.done),[cur,scene]=v.at;$('#pick').replaceChildren(...STEPS.slice(1).map((_,k)=>{const s=k+1,b=document.createElement('button');if(k>3)b.className='r2';b.setAttribute('aria-label',s+'번째 색 섞기');
+function picker(){run++;teach(false);$('#play').hidden=true;$('#pick').hidden=false;const v=shelf.all,d=new Set(v.done),[cur,scene]=v.at;$('#pick').replaceChildren(...WAY.map((s,k)=>{const b=document.createElement('button');b.setAttribute('aria-label',k+1+'번째 색 섞기');
   b.innerHTML=`<svg viewBox="-80 -80 160 160"><circle r="76" fill="#FBFAF6" ${line(4)}/>${icon(s,d.has(s))}${s===cur?`<g transform="translate(46 58) rotate(38) scale(.4)"><path d="M-9-66H9L6-190Q0-198-6-190Z" fill="#C98B4B" ${line(6)}/><path d="M-14-86h28v26h-28z" fill="#C9D2D4" ${line(6)}/><path d="M-14-60C-26-34-10-18 0 0 10-18 26-34 14-60Z" fill="#E82721" ${line(6)}/></g>`:''}</svg>`;b.onclick=()=>play(s,s===cur?scene:0);return b}))}
 $('#out').onclick=()=>$('#play').hidden?leave():picker();
 const leave=()=>location.href='./'+location.search;
