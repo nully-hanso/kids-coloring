@@ -155,6 +155,23 @@ const parts={
     await person('B');await go();assert.equal(await count(),0,'다른 사람은 빈 갤러리');await openPic(2);await rub();await back();await rested();
     await person('A');await go();assert.equal(await count(),kept);await person('B');await go();assert.equal(await count(),1);
   },
+  async 음악({js,until,go,tap,openPic,rub,ink}){
+    const on=()=>until('MUSIC.state.on'),off=()=>until('!MUSIC.state.on'),still=async what=>{const t=await js('MUSIC.state.time');await wait(300);assert.equal(await js('MUSIC.state.time'),t,what)};
+    assert.equal(await js('MUSIC.state.on'),false,'손이 닿기 전에는 조용함');await openPic(1);await on();
+    // 칠하는 동안 끊기지 않음
+    const a=await js('MUSIC.state.time'),t=Date.now();for(let i=0;i<4;i++)await rub(true,.2+i*.1);const b=await js('MUSIC.state.time');assert.ok(Math.abs(b-a-(Date.now()-t)/1000)<.3,'칠하는 동안 이어짐');
+    // 멈춤 → 돌아왔어
+    await tap('#draw .tt-stop');await off();await still('멈추면 그 자리');await tap('.tt-go');await on();assert.ok(await js('MUSIC.state.time')>=b,'이어서');
+    // 나갔다 오면 듣던 데서
+    const was=await js('MUSIC.state');await go();await tap('.spot button');await on();const now=await js('MUSIC.state');assert.equal(now.at,was.at);assert.ok(now.time>=was.time-.1&&now.time<was.time+5,'듣던 데서 '+[was.time,now.time]);
+    // 쉬는 덮개가 떠 있으면 조용하고, 엄마 아빠가 껐으면 안 나옴
+    await go(URL0+'&ttfake=20');await until(`document.querySelector('.tt-veil')`);await tap('.tt-veil h2');await wait(300);assert.equal(await js('MUSIC.state.on'),false,'덮개 뒤에서는 조용함');
+    await js(`localStorage.setItem('tt.music','off')`);await go();await openPic(1);await wait(300);assert.equal(await js('MUSIC.state.on'),false,'끄면 안 나옴');
+    // 곡이 끝나면 다음 곡, 못 받은 곡은 건너뜀. 하나도 못 받아도 칠하기는 그대로
+    await js(`localStorage.removeItem('tt.music');sessionStorage.setItem('yan.music','[0,92]')`);await go();await js(`{const f=fetch;window.fetch=u=>/yan-2/.test(u)?Promise.resolve(new Response('',{status:404})):f(u)}`);
+    await openPic(2);await on();assert.equal(await js('MUSIC.state.at'),0);await until('MUSIC.state.at===2&&MUSIC.state.on');
+    await js(`sessionStorage.removeItem('yan.music')`);await go();await js(`window.fetch=()=>Promise.reject(new Error('안 받아짐'))`);await openPic(3);await rub();await until('MUSIC.state.left===0');assert.ok((await ink()).n>0);
+  },
   async '서른 장과 저장 실패'({cdp,js,until,go,enter,openPic,openMine,back,rested,rub,ink}){
     // 온통 칠한 그림 서른 장
     await js(`(async()=>{const c=mk(),x=c.getContext('2d');for(let i=0;i<12;i++){x.fillStyle=pats[i];x.fillRect(i*100,0,100,H)}const png=await new Promise(r=>c.toBlob(r)),line=await load('art/l1.png');
