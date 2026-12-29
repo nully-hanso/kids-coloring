@@ -40,6 +40,8 @@ function find(h){const to=seen(h),off=a=>Math.hypot(...eyes(light(a)).map((v,i)=
 
 // 사람마다 어디까지 했는지와 내 색. 그림처럼 열쇠에 사람을 붙인다. done = 마친 단계(단계 번호의 뜻은 바꾸지 않는다: 7 점 찍기, 8 피부색), at = [하던 단계, 장면], open = 새 팔레트가 열림, dots = 점 붓이 생김, mine = 내 색, bowl = 접시
 const person=()=>{try{return JSON.parse(localStorage.getItem('tt.profile')).id}catch{return''}},me=person();
+// 그리는 손: 틈틈의 세계의 프로필 고치기가 tt.hand에 {사람:'left'}로 적는다. 여기서는 읽기만 하고, 없거나 이상하면 오른손
+const lefty=(()=>{try{return JSON.parse(localStorage.getItem('tt.hand'))[me]==='left'}catch{return false}})();
 const shelf={get all(){const o={done:[],at:[1,0],open:false,dots:false,mine:[],bowl:null};try{Object.assign(o,JSON.parse(localStorage.getItem('yan.mix.'+me)))}catch{}return o},
   put(o){try{localStorage.setItem('yan.mix.'+me,JSON.stringify({...shelf.all,...o}))}catch(e){console.warn('저장 못 함',e)}}};
 addEventListener('pageshow',e=>{if(e.persisted&&person()!==me)location.reload()}); // 뒤로 가기로 돌아왔는데 사람이 바뀌었으면

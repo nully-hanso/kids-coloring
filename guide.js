@@ -20,8 +20,8 @@ let tip=[0,0];
 // 장면이 바뀌거나 안내가 끝나면 기다리던 것은 거기서 멈춘다
 const tick=(t=tour,id=t.run)=>new Promise(ok=>requestAnimationFrame(()=>tour===t&&t.run===id&&ok()));
 const rest=async ms=>{const end=performance.now()+ms;while(performance.now()<end)await tick()};
-// 팔은 오른쪽 아래에서 뻗어, 왼쪽(세로에서는 아래)의 팔레트를 덮지 않는다
-function finger(x,y){tip=[x,y];const s=Math.max(.5,Math.min(innerWidth,innerHeight)/900);$('#tour .hand').innerHTML=`<g transform="translate(${x} ${y})">${HAND(innerWidth*.72-x,innerHeight*1.25-y,60*s,s)}</g>`}
+// 팔은 팔레트 반대쪽 아래에서 뻗어 팔레트를 덮지 않는다. 세로에서는 팔레트가 아래라 오른쪽 아래에서
+function finger(x,y){tip=[x,y];const s=Math.max(.5,Math.min(innerWidth,innerHeight)/900);$('#tour .hand').innerHTML=`<g transform="translate(${x} ${y})">${HAND(innerWidth*(right()?.28:.72)-x,innerHeight*1.25-y,60*s,s)}</g>`}
 async function glide(pts,ms,f){const t0=performance.now();for(;;){const t=Math.min(1,(performance.now()-t0)/ms),u=(t<.5?2*t*t:1-2*(1-t)*(1-t))*(pts.length-1),i=Math.min(pts.length-2,u|0),p=[0,1].map(k=>pts[i][k]+(pts[i+1][k]-pts[i][k])*(u-i));finger(...p);f?.(...p);if(t===1)return;await tick()}}
 const dim=(...spots)=>$('#tour .dim').innerHTML=spots.length?`<mask id="holes"><rect width="100%" height="100%" fill="#fff"/>${spots.map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r+6}" fill="#000"/>`).join('')}</mask><rect width="100%" height="100%" fill="#AEBFB7" opacity=".62" mask="url(#holes)"/>`:'';
 function halo(s){const[x,y,r]=s.at();$('#tour .halo').innerHTML=`<g transform="translate(${x} ${y})">${s.way?`<g>${ring(Math.max(12,r*.24),s.ok==='#desk'?'#FFB020':undefined)}<animateMotion dur="1.8s" repeatCount="indefinite" path="${s.way(r)}"/></g>`:[[r*.3+6,.35],[6,1]].map(([w,o])=>`<circle r="${r}" fill="none" stroke="#FFB020" stroke-width="${w}" opacity="${o}"><animate attributeName="r" values="${r-2};${r+6};${r-2}" dur="1.4s" repeatCount="indefinite"/></circle>`).join('')}</g>`}
@@ -31,7 +31,7 @@ function blankTour(){paint.putImageData(tour.pic,0,0);undo=[];stroke=held=null;t
 function startTour(){tour={run:0,mine:false,up:0,quiet:0,stop:null,pic:paint.getImageData(0,0,W,H),undo,bowl,color,dip,brush};
   if(!$('#jua'))document.head.append(el('link',{id:'jua',rel:'stylesheet',href:'https://fonts.googleapis.com/css2?family=Jua&display=swap'}));
   document.body.insertAdjacentHTML('beforeend','<svg id="tour" aria-hidden="true"><g class="dim"></g><g class="halo"></g><g class="hand"></g></svg>');show1()}
-async function show1(){tour.run++;tour.mine=false;tour.since=performance.now();blankTour();tip=[innerWidth*.6,innerHeight+60];await rest(500);
+async function show1(){tour.run++;tour.mine=false;tour.since=performance.now();blankTour();tip=[innerWidth*(right()?.4:.6),innerHeight+60];await rest(500);
   for(const s of STOPS){const at=s.at();dim(at,...s.way&&s.ok==='#plate'?[mid(`.b[data-b="${brush}"]`)]:[]);const from=s===STOPS[4]||s===STOPS[3]?[at[0]+(s===STOPS[3]?at[2]*.42:0),at[1]]:at;await glide([tip,from],700);await glide([tip,[tip[0],tip[1]-10],tip],240);await s.act(at);await rest(s.way?800:450)}
   mine1()}
 async function mine1(){tour.run++;tour.mine=true;$('#tour .hand').innerHTML='';dim();blankTour();shelf.put({guided:true});shout('네 차례!');
@@ -42,7 +42,7 @@ function endTour(soft){const t=tour;if(!t)return;tour=null;$('#tour').remove();
   if(soft){const c=mk();c.className='fade';c.getContext('2d').drawImage($('#c'),0,0);$('#c').after(c);setTimeout(()=>c.remove(),700)}else document.querySelectorAll('.turn').forEach(e=>e.remove());
   paint.putImageData(t.pic,0,0);stroke=held=null;trail=[];forget();({undo,bowl,color,dip,brush}=t);pour(PLATE,'접시',bowl);erase=sip=false;fit();state()}
 // 선생님 차례에는 어디를 눌러도 내 차례로 넘어가고(0.5초 안에 닿은 손은 세지 않는다), 내 차례에는 지금 할 곳만 눌린다. 문·멈춤·뒤로는 늘 된다
-for(const type of['pointerdown','pointerup','click'])addEventListener(type,e=>{if(!tour||!e.isTrusted||!e.target.closest('#draw')||e.target.closest('#top')&&!e.target.closest('#print'))return;const now=performance.now();
+for(const type of['pointerdown','pointerup','click'])addEventListener(type,e=>{if(!tour||!e.isTrusted||!e.target.closest('#draw')||e.target.closest('#top')&&!e.target.closest('#print,#undo'))return;const now=performance.now();
   if(tour.mine&&now>tour.quiet){if(type==='pointerup')tour.up=now;else if(!e.target.closest(tour.stop.ok))e.stopPropagation();return}
   e.stopPropagation();if(tour.mine)return;if(type==='pointerdown')tour.down=now;if(type==='pointerup'&&tour.down>tour.since+500){tour.quiet=now+400;mine1()}},true);
 for(const t of['tt:pause','pagehide'])addEventListener(t,()=>endTour());document.addEventListener('visibilitychange',()=>document.hidden&&endTour());

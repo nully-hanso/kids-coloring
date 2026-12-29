@@ -71,14 +71,14 @@ async function begin(){
   items.filter(t=>t.empty||t.gone&&Date.now()-t.gone>KEEP).forEach(drop)}
 const finish=()=>{if(stroke){stroke=null;save()}};
 addEventListener('tt:pause',finish);addEventListener('pagehide',finish);document.addEventListener('visibilitychange',finish);
-// iPad는 떠나는 순간(pagehide)에 시작한 저장을 버린다. 그래서 문에 손이 닿을 때 먼저 저장한다
-document.addEventListener('pointerdown',e=>{if(e.target.closest('.tt-home'))finish()},true);
+// iPad는 떠나는 순간(pagehide)에 시작한 저장을 버린다. 그래서 칠하는 중에 문에 손이 닿으면 먼저 저장해 둔다. 스친 손일 수도 있어 칠은 끊지 않는다
+document.addEventListener('pointerdown',e=>{if(stroke&&e.target.closest('.tt-home'))save()},true);
 
 // i번 그림의 새 종이, 또는 칠하던 그림 t
 async function open(i,t=null){
   const n=++loading,raw=t?.raw;cur=i;item=t;cells=null;undo=[];stroke=null;sip=false;maskId=0;forget();
   $('#pick').hidden=true;$('#draw').hidden=false;$('#line').src=$('#sheetprint img').src=`art/l${i+1}.png`;
-  paint.clearRect(0,0,W,H);fit();state();
+  paint.clearRect(0,0,W,H);seat();
   try{
     const [m,l,s]=await Promise.all([load(`art/c${i+1}.png`),load(`art/l${i+1}.png`),t&&!raw&&store('readonly',(l,a)=>a.get([me,t.id])).then(v=>picture(v.png))]);if(n!==loading)return;
     const x=mk().getContext('2d',{willReadFrequently:true});x.drawImage(m,0,0);
@@ -130,12 +130,16 @@ function pick(){loading++;endTour();finish();const t=item;item=null;
   if(t?.raw&&cells){if(blank(t.raw))drop(t);else t.thumb=thumb($('#c'),linePic)}
   $('#draw').hidden=true;$('#pick').hidden=false;if(of(cur,false).length+of(cur,true).length)enter(cur);else home();packAll()}
 
+// 자리: 오른손이고 가로면 팔레트가 오른쪽. 되돌리기는 다시 하기가 없어서, 그리는 손이 스치지 않게 그림의 왼쪽에 둔다
+document.body.classList.toggle('right',!lefty);
+const right=()=>!lefty&&innerWidth>innerHeight;
+function seat(){$(right()?'#top':'#fix').append($('#undo'));fit();state()}
 // 종이 놓기, 두 손가락 확대
 function apply(){const d=$('#desk'),w=W*base*view.s,h=H*base*view.s,lim=(v,p,q)=>q<=p?(p-q)/2:Math.min(12,Math.max(p-q-12,v));
   view.x=lim(view.x,d.clientWidth,w);view.y=lim(view.y,d.clientHeight,h);
   $('#paper').style.cssText=`width:${W*base}px;height:${H*base}px;transform:translate(${view.x}px,${view.y}px) scale(${view.s})`}
-function fit(){const d=$('#desk'),p=innerWidth>innerHeight?24:0;base=Math.min((d.clientWidth-p)/W,(d.clientHeight-p)/H);view={s:1,x:0,y:0};apply()}
-addEventListener('resize',()=>$('#draw').hidden||fit());
+function fit(){const d=$('#desk'),p=innerWidth>innerHeight?24:0;base=Math.min((d.clientWidth-(right()?12:p))/W,(d.clientHeight-p)/H);view={s:1,x:0,y:0};apply()}
+addEventListener('resize',()=>$('#draw').hidden||seat());
 const fingers=new Map;let pinch=null;const desk=$('#desk');
 const at=e=>{const r=desk.getBoundingClientRect();return[(e.clientX-r.left-view.x)/base/view.s,(e.clientY-r.top-view.y)/base/view.s]};
 const two=()=>{const[a,b]=[...fingers.values()],r=desk.getBoundingClientRect();return{d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2-r.left,y:(a.y+b.y)/2-r.top}};
@@ -183,6 +187,11 @@ desk.onpointerup=desk.onpointercancel=e=>{fingers.delete(e.pointerId);if(!finger
     else{if(!stroke.pen)palmAt=cancel?e.timeStamp:stroke.t;finish()}}state()};
 // up이 어디론가 사라져도, 화면에 닿은 손이 하나도 없으면 남은 기록을 비운다
 for(const t of['touchend','touchcancel'])document.addEventListener(t,e=>{if(!e.touches.length){forget();finish()}});
+
+// 펜을 쥔 손의 옆면이 단추나 접시에 닿아도 눌리지 않게: 칠하는 동안과 손을 뗀 뒤 0.3초. 그때 닿은 손은 나중에 떼도 누른 것이 아니다. 안내의 가짜 누르기는 세지 않는다
+let inkAt=-1e4,brushed=false;const busy=()=>!tour&&(!!stroke||performance.now()-inkAt<300);
+for(const t of['pointermove','pointerup','pointercancel'])desk.addEventListener(t,e=>{if(e.isTrusted&&(stroke||t!=='pointermove'))inkAt=performance.now()});
+for(const t of['pointerdown','click'])$('#tools').addEventListener(t,e=>{if(!e.isTrusted)return;if(t==='pointerdown')brushed=busy();if(t==='click'&&!e.detail||!brushed&&!busy())return;e.stopPropagation();e.preventDefault()},true);
 
 // 도구: 스티커처럼. 모두 진한 테를 두르고, 고른 것은 더 크고 흰 테와 진한 테를 한 겹 더 두른다
 const INK='#26302D',WHITE='#FFFFFF';
@@ -242,7 +251,7 @@ function state(){for(const b of document.querySelectorAll('[data-c]')){const i=+
     if(!mixing){sticker(b.firstChild,BLOB,30,h,on,.95,.84);continue}
     b.style.visibility=h?'':'hidden';if(h){sticker(b.firstChild,DAB,m?52:74,h,on,m?.92:.95,m?.9:.88);shine(b.firstChild,m?.7:1)}}
   if(mixing){cup($('#wash canvas'));$('#wash').style.opacity=bowl?1:.42;drawPlate()}
-  const four=shelfNow.dots;document.querySelectorAll('.b').forEach(b=>{const n=+b.dataset.b,on=n===brush;b.setAttribute('aria-pressed',on);sticker(b.firstChild,n===DOTS?SPECK:SWISH,n===DOTS?13:SIZE[n]*2*(four?.82:1),erase?WHITE:COLORS[color][1],on,four?.86:1)});
+  const four=shelfNow.dots&&!right();document.querySelectorAll('.b').forEach(b=>{const n=+b.dataset.b,on=n===brush;b.setAttribute('aria-pressed',on);sticker(b.firstChild,n===DOTS?SPECK:SWISH,n===DOTS?13:SIZE[n]*2*(four?.82:1),erase?WHITE:COLORS[color][1],on,four?.86:1)});
   $('#rub').setAttribute('aria-pressed',erase);rubber($('#rub canvas'),erase);$('#sip').setAttribute('aria-pressed',sip);dropper($('#sip canvas'),sip);$('#undo').style.opacity=undo.length?1:.42}
 let ready=false;state();begin().catch(oops).then(()=>{ready=true;list();packAll()});
 addEventListener('resize',()=>$('#pick').hidden||list());
