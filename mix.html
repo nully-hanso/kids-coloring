@@ -1,49 +1,27 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<title>얀의 물감</title><link rel="icon" href="icon-180.png"><link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet"><link rel="stylesheet" href="/kids-hub/shared/tt.css">
-<style>
-:root{--tt-bg:#D9E3DE;--tt-ink:#3B4744;--ink:#26302D;--top:var(--tt-sys)}
-/* 위 여백(가로): iPadOS 27은 시계 줄(32px)의 두 배인 64px까지 화면을 흐리게 덮는다. 그 아래 4px부터 단추를 놓는다. 안전 영역을 모를 때도 68px. 세로와 휴대폰은 --tt-sys 그대로 */
-@media (orientation:landscape) and (min-height:501px){:root{--top:max(68px,calc(env(safe-area-inset-top,0px)*2 + 4px))}}
-*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;height:100%;overflow:hidden;background:var(--tt-bg);color:var(--ink);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-button:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:14px}
-svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}
-#bar{position:fixed;z-index:3;left:16px;top:var(--top);display:flex;gap:4px;color:var(--tt-ink)}#bar button{width:68px;height:68px}
-#play:has(.arm) #who .hold{visibility:hidden}
-/* 선생님 차례에는 바탕이 살짝 어둡다 */body{transition:background .4s}body.teach{background:#AEBFB7}
-#play{position:fixed;inset:0;-webkit-tap-highlight-color:transparent}#say,#who{z-index:1}
-#who{position:fixed;left:24px;bottom:0;width:min(290px,33dvh)}#who>svg{display:block;width:100%}#who .tip path:last-child{transition:fill .2s}
-#say{position:fixed;left:24px;bottom:calc(min(290px,33dvh)*1.24 + 30px);width:292px;background:#fff;border:3px solid var(--ink);border-radius:26px}
-#words{display:flex;align-items:center;gap:8px;width:100%;min-height:104px;padding:16px 14px 6px 22px;text-align:left;font:600 24px/1.4 var(--tt-body);word-break:keep-all}
-#words span{flex:1;text-wrap:balance}#words .i{flex:none;width:30px;height:30px;stroke-width:3}#words:not(.wait) .i{visibility:hidden}#words.wait .i{animation:nudge 1.2s ease-in-out infinite}
-@keyframes nudge{50%{transform:translateX(6px)}}
-#row{display:flex;justify-content:space-between;padding:0 8px 6px}#row button{height:48px;padding:0 12px;display:flex;align-items:center;gap:6px;font:400 19px/1 var(--tt-ko);color:var(--tt-ink)}#row .i{width:22px;height:22px;stroke-width:2.6}
-#say .tail{position:absolute;left:96px;top:100%;width:36px;height:26px;margin-top:-3px;overflow:visible;pointer-events:none}
-#stage,#turn{position:fixed;left:334px;top:16px;width:calc(100% - 350px);height:calc(100% - 32px);touch-action:none;overflow:visible}
-#turn{display:grid;place-items:center;pointer-events:none;font:400 min(150px,17vw)/1 var(--tt-ko);-webkit-text-stroke:22px #fff;paint-order:stroke fill;animation:turn 1.5s ease-out both}
-@keyframes turn{0%{opacity:0;transform:scale(.6)}18%{opacity:1;transform:scale(1.06)}28%,72%{opacity:1;transform:none}100%{opacity:0}}
-#stage .big *{vector-effect:non-scaling-stroke}
-#pick{position:fixed;inset:0;display:grid;place-content:center;grid-template-columns:repeat(4,min(200px,21vw));gap:min(44px,5dvh) 32px;padding-top:calc(var(--top) + 8px)}
-#pick button{position:relative;aspect-ratio:1;transition:transform var(--tt-press) var(--tt-ease)}#pick button:active{transform:scale(.95)}#pick svg{width:100%;height:100%;overflow:visible;display:block}
-
-@media (orientation:portrait){
-  #stage,#turn{left:6px;width:calc(100% - 12px);top:calc(var(--top) + 70px);height:min(84vw,41dvh)}
-  #who{left:10px;width:min(170px,20dvh)}#say{left:12px;right:12px;width:auto;bottom:calc(min(170px,20dvh)*1.24 + 26px)}
-  #words{min-height:70px;font-size:21px;padding:12px 14px 2px 20px}#row button{height:44px}#say .tail{left:58px}
-  #pick{grid-template-columns:repeat(2,min(148px,17dvh));gap:22px 30px;padding-top:80px}
-}
-@media (prefers-reduced-motion:reduce){#turn{animation-name:fade}@keyframes fade{0%,100%{opacity:0}15%,75%{opacity:1}}#words.wait .i{animation:none}}
-</style><script src="/kids-hub/shared/tt.js"></script></head><body>
+<title>얀의 물감</title><link rel="icon" href="icon-180.png"><link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet"><link rel="stylesheet" href="/kids-hub/shared/tt.css"><link rel="stylesheet" href="mixing.css">
+<script src="/kids-hub/shared/tt.js"></script></head><body>
 <header id="bar" data-tt-bar="stay"><button aria-label="뒤로" id="out"><svg class="i"><use href="/kids-hub/shared/icons.svg#i-back"/></svg></button></header>
-<main id="pick" hidden></main>
-<div id="play" hidden>
-<div id="who"></div>
-<div id="say"><button id="words"><span aria-live="polite"></span><svg class="i"><use href="/kids-hub/shared/icons.svg#i-next"/></svg></button>
-  <div id="row"><button id="again"><svg class="i"><use href="/kids-hub/shared/icons.svg#i-restart"/></svg>다시 보기</button><button id="skip">건너뛰기<svg class="i"><use href="/kids-hub/shared/icons.svg#i-next"/></svg></button></div>
-  <svg class="tail" viewBox="0 0 36 26"><path d="M3 2 6 24 33 2" fill="#fff" stroke="#26302D" stroke-width="3" stroke-linejoin="round"/><path d="M5 1h26" stroke="#fff" stroke-width="4.500"/></svg></div>
-<svg id="stage" viewBox="0 0 800 744"></svg>
-<div id="turn" aria-hidden="true" hidden>네 차례!</div></div>
-<script src="mix.js"></script><script src="people.js"></script><script src="practice.js"></script><script src="music.js"></script>
+<main id="pick" hidden><div id="wheel"></div><div id="own"><div id="extra"></div><button id="free" class="sign">내 마음대로 섞기</button></div></main>
+<main id="stage" hidden>
+  <section id="side">
+    <div id="know">
+      <figure id="pair"><canvas id="two" width="320" height="320" role="img" aria-label="왼쪽은 만들 색, 오른쪽은 내 색"></canvas><figcaption><span>만들 색</span><span>내 색</span></figcaption></figure>
+      <div id="recipe"><button id="look" aria-expanded="false" aria-controls="sum">섞은 양 보기</button><div id="sum"><div id="amount" role="img"></div></div><div id="teach"><p id="say" aria-live="polite"></p><button id="skip" hidden></button><button id="sir" aria-label="선생님: 다시 보기"><img src="img/teacher.png" alt=""></button></div></div>
+    </div>
+  </section>
+  <section id="mid"><div id="dish"><svg id="tracks" viewBox="-1.0173 -1.0173 2.0347 2.0347" aria-hidden="true"></svg><canvas id="paint"></canvas><svg id="ends" viewBox="-1.0173 -1.0173 2.0347 2.0347" aria-hidden="true"></svg><div id="ball"></div></div></section>
+  <section id="tubes"></section>
+  <section id="tools">
+    <button id="rub" aria-pressed="false"><i></i><b>문질러 섞기</b></button>
+    <button id="spoon" aria-pressed="false"><i></i><b>덜어내기</b></button>
+    <button id="fresh"><i></i><b>새 접시</b></button>
+  </section>
+  <div id="dim"></div><div id="ring" hidden></div><div id="ask"></div><b id="yours" aria-hidden="true">네 차례!</b><div id="shield"></div><div id="hand" aria-hidden="true"><img src="img/hand.png" alt=""></div>
+  <img id="ladle" src="img/spoon.png" alt="">
+  <button id="go" class="sign" hidden>칠하러 가기</button>
+</main>
+<script src="mix.js"></script><script src="dish.js"></script><script src="mixing.js"></script><script src="lesson.js"></script><script src="colors.js"></script><script src="music.js"></script>
 </body></html>

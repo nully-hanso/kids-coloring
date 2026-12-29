@@ -5,7 +5,7 @@ const COLORS=[['빨강','#E0352B'],['주황','#FF7F11'],['노랑','#FFD000'],['�
 const SIZE=[28,12,5,30],DOTS=3; // 화면 pt. 넷째(DOTS)는 점 붓이 점을 흩는 폭
 const mk=(w=W,h=H)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const paint=$('#c').getContext('2d'),tmp=mk().getContext('2d'),mask=mk().getContext('2d');
-let cur=0,color=1,brush=1,erase=false,sip=false,aim=null,tour=null,cells=null,maskId=0,undo=[],stroke=null,view={s:1,x:0,y:0},base=1,loading=0,linePic=null;
+let cur=0,color=1,brush=1,erase=false,sip=false,aim=null,cells=null,maskId=0,undo=[],stroke=null,view={s:1,x:0,y:0},base=1,loading=0,linePic=null;
 
 // 크레용 결: 같은 자리는 늘 같은 결이라 여러 번 문질러도 얼룩지지 않는다
 const pat=hex=>{
@@ -16,7 +16,7 @@ const pat=hex=>{
     const n=(g[y*256+i]+g[y*256+(i+1)%256]+g[((y+1)%256)*256+i]+g[((y+1)%256)*256+(i+2)%256])/4;
     const t=Math.max(0,n-.5)*.22,k=(y*256+i)*4;for(let j=0;j<3;j++)d.data[k+j]=rgb[j]+(255-rgb[j])*t;d.data[k+3]=255}
   x.putImageData(d,0,0);return paint.createPattern(c,'repeat')},pats=COLORS.map(([,hex])=>pat(hex));
-const setColor=(i,name,hex)=>{if(COLORS[i]?.[1]!==hex)pats[i]=hex&&pat(hex);COLORS[i]=[name,hex]}; // 열두 색 뒤에 섞은 색을 더하거나 바꾼다
+const setColor=(i,name,hex)=>{if(COLORS[i]?.[1]!==hex)pats[i]=hex&&pat(hex);COLORS[i]=[name,hex]}; // 열두 색(빨래집게와 옛 판의 색) 뒤에 튜브와 만든 색을 더한다
 
 function setMask(id){if(id===maskId)return;maskId=id;const d=mask.createImageData(W,H),a=d.data;
   for(let i=0;i<cells.length;i++)if(cells[i]===id)a[i*4+3]=255;mask.putImageData(d,0,0)}
@@ -49,7 +49,7 @@ const store=(mode,f,again=true)=>db.then(d=>new Promise((ok,no)=>{const t=d.tran
 const oops=e=>console.warn('저장 못 함',e);
 const items=[]; // 내 그림: {id, pic, at, thumb, raw, gone}. gone = 바구니에 넣은 때. raw = 아직 art에 못 담은 점들(저장이 안 될 때도 여기 남아 바로 보인다)
 let item=null; // 지금 칠하는 그림. 새 종이는 처음 칠할 때 생긴다
-function save(){if(tour)return; // 안내에서 칠한 것은 남기지 않는다
+function save(){
   if(!item){item={id:Math.max(Date.now(),...items.map(t=>t.id+1)),pic:cur};items.push(item);navigator.storage?.persist?.().catch(()=>{})}
   const{id,pic}=item,at=item.at=Date.now(),raw=item.raw=paint.getImageData(0,0,W,H);
   store('readwrite',l=>l.put({id,pic,at,raw},[me,id])).catch(oops)}
@@ -83,7 +83,7 @@ async function open(i,t=null){
     const [m,l,s]=await Promise.all([load(`art/c${i+1}.png`),load(`art/l${i+1}.png`),t&&!raw&&store('readonly',(l,a)=>a.get([me,t.id])).then(v=>picture(v.png))]);if(n!==loading)return;
     const x=mk().getContext('2d',{willReadFrequently:true});x.drawImage(m,0,0);
     if(raw)paint.putImageData(raw,0,0);else if(s)paint.drawImage(s,0,0);
-    const d=x.getImageData(0,0,W,H).data,c=new Uint16Array(W*H);for(let k=0;k<c.length;k++)c[k]=d[k*4]*256+d[k*4+1];cells=c;linePic=l;if(mixing&&!shelf.all.guided)startTour();
+    const d=x.getImageData(0,0,W,H).data,c=new Uint16Array(W*H);for(let k=0;k<c.length;k++)c[k]=d[k*4]*256+d[k*4+1];cells=c;linePic=l;
   }catch(e){console.warn('그림을 못 엶',e);if(n===loading)pick()}} // 빈 종이로 열면 옛 그림을 덮게 되므로 돌아간다
 async function picture(b){const u=URL.createObjectURL(b);try{return await load(u)}finally{URL.revokeObjectURL(u)}}
 // 갤러리: 처음은 그림 여섯 자리, 누르면 그 그림을 칠한 것만 걸린 벽. 바구니를 연 동안에는 누르면 넣고 되건다
@@ -123,7 +123,7 @@ function move(t,b){if(moving)return;moving=true; // 두 번 눌러 옆 그림까
   setTimeout(()=>{f.remove();to.style.opacity='';moving=false},440)}
 const list=()=>room<0?home():show();
 $('#box').onclick=()=>{tidy=!tidy;show()};$('#up').onclick=()=>room<0?lobby(true):home();
-function pick(){loading++;endTour();finish();const t=item;item=null;
+function pick(){loading++;finish();const t=item;item=null;
   if(t?.raw&&cells){if(blank(t.raw))drop(t);else t.thumb=thumb($('#c'),linePic)}
   $('#draw').hidden=true;$('#pick').hidden=false;if(of(cur,false).length+of(cur,true).length)enter(cur);else home();packAll()}
 
@@ -162,7 +162,7 @@ function hueAt(x,y){if(x<0||y<0||x>=W||y>=H)return;const R=10,d=paint.getImageDa
   const from=v=>{const c=[v>>16,v>>8&255,v&255],k=c.indexOf(Math.min(...c)),t=Math.max(0,(p[k]-c[k])/(256-c[k]));return t<.13&&c.every((a,k)=>Math.abs(a+(255-a)*t-p[k])<4)};
   const all=[...n].sort((a,b)=>b[1]-a[1]),v=(p[3]===255&&all.find(([v])=>from(v))||all[0])?.[0];return v===undefined?v:'#'+v.toString(16).padStart(6,'0').toUpperCase()}
 function sipUp(e){const h=hueAt(...at(e));if(!h)return;
-  let i=COLORS.findIndex((c,i)=>c?.[1]===h&&(mixing?i>=TUBES:i<TUBES));if(i<0){i=MINE[0];const q=find(h);push(blend(q)===h?q:{...q,hex:h});if(mixing)put()}choose(i);drip(e.clientX,e.clientY)}
+  let i=COLORS.findIndex((c,i)=>c[1]===h&&i>=TUBES);if(i<0){const q=find(h);addMix(blend(q)===h?q:{...q,hex:h});palette();i=COLORS.length-1}choose(i);drip(e.clientX,e.clientY)}
 desk.onpointerdown=e=>{if(e.button)return;try{desk.setPointerCapture(e.pointerId)}catch{}
   const now=e.timeStamp;
   if(e.pointerType==='pen'){
@@ -186,15 +186,15 @@ desk.onpointerup=desk.onpointercancel=e=>{fingers.delete(e.pointerId);if(!finger
 // up이 어디론가 사라져도, 화면에 닿은 손이 하나도 없으면 남은 기록을 비운다
 for(const t of['touchend','touchcancel'])document.addEventListener(t,e=>{if(!e.touches.length){forget();finish()}});
 
-// 펜을 쥔 손의 옆면이 단추나 접시에 닿아도 눌리지 않게: 칠하는 동안과 손을 뗀 뒤 0.3초. 그때 닿은 손은 나중에 떼도 누른 것이 아니다. 안내의 가짜 누르기는 세지 않는다
-let inkAt=-1e4,brushed=false;const busy=()=>!tour&&(!!stroke||performance.now()-inkAt<300);
+// 펜을 쥔 손의 옆면이 단추나 접시에 닿아도 눌리지 않게: 칠하는 동안과 손을 뗀 뒤 0.3초. 그때 닿은 손은 나중에 떼도 누른 것이 아니다.
+let inkAt=-1e4,brushed=false;const busy=()=>!!stroke||performance.now()-inkAt<300;
 for(const t of['pointermove','pointerup','pointercancel'])desk.addEventListener(t,e=>{if(e.isTrusted&&(stroke||t!=='pointermove'))inkAt=performance.now()});
 for(const t of['pointerdown','click'])$('#tools').addEventListener(t,e=>{if(!e.isTrusted)return;if(t==='pointerdown')brushed=busy();if(t==='click'&&!e.detail||!brushed&&!busy())return;e.stopPropagation();e.preventDefault()},true);
 
 // 도구는 그림(img/)이다. 물감과 붓털은 흑백 그림에 지금 색을 입힌다. 고른 것은 흰 테와 진한 테를 두른다
 const INK='#26302D',WHITE='#FFFFFF',RIM='#5B3218';
-const IMG={};for(const n of['dab','shine','dish','cup','rubber','dropper','brush','bristle'])(IMG[n]=new Image).onload=()=>state();for(const n in IMG)IMG[n].src=`img/${n}.png`;
-const got=(...l)=>l.every(n=>IMG[n].naturalWidth);
+const IMG={};for(const n of['dab','shine','rub','dish','rubber','dropper','brush','bristle'])(IMG[n]=new Image).onload=()=>state();for(const n in IMG)IMG[n].src=`img/${n}.${n==='dish'?'webp':'png'}`;
+const got=(...l)=>l.every(n=>IMG[n].complete&&IMG[n].naturalWidth); // 덜 받은 그림도 너비는 먼저 알려 주므로 다 받았는지까지 본다
 const pads=[0,1,2].map(()=>mk(1,1).getContext('2d')),pad=(k,w,h)=>{const x=pads[k];x.canvas.width=w;x.canvas.height=h;return x}; // 칠할 때마다 다시 그리므로 밑그림 판은 돌려 쓴다
 function tint(i,hex){const w=i.naturalWidth,h=i.naturalHeight,x=pad(0,w,h);x.drawImage(i,0,0);x.globalCompositeOperation='multiply';x.fillStyle=hex;x.fillRect(0,0,w,h);x.globalCompositeOperation='destination-in';x.drawImage(i,0,0);return x.canvas}
 const clean=c=>{const x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.translate(c.width/2,c.height/2);return x};
@@ -214,49 +214,31 @@ const rubber=(c,on)=>{const x=clean(c);if(got('rubber'))tool(x,IMG.rubber,76,72,
 // 스포이드: 유리관에 지금 붓의 색이 담겨 있다
 function dropper(c,on){const x=clean(c);if(!got('dropper'))return;const t=pad(1,268,324),l=(w,...p)=>{t.lineWidth=w;t.beginPath();p.forEach(q=>t.lineTo(...q));t.stroke()};t.drawImage(IMG.dropper,0,0);t.globalCompositeOperation='source-atop';t.lineCap='round';
   t.globalAlpha=.82;t.strokeStyle=COLORS[color][1];l(38,[50,262],[96,190]);l(20,[24,300],[50,262]);t.globalAlpha=.55;t.strokeStyle=WHITE;l(5,[46,250],[82,194]);tool(x,t.canvas,72,87,on)}
-const cup=c=>{const x=clean(c);if(got('cup'))tool(x,IMG.cup,92,108)};
-const shelfNow=shelf.all,mixing=shelfNow.open; // 색 섞기 3단계까지 마친 사람은 다섯 물감과 접시, 그 전에는 열두 색
-const paintButton=(i,box,w,h)=>{const b=document.createElement('button');b.dataset.c=i;b.setAttribute('aria-label',COLORS[i][0]);b.append(mk(w,h));b.onclick=()=>choose(i);$(box).append(b)};
-const TUBES=12,PLATE=17,MINE=[18,19,20],MIX={}; // COLORS에서 열두 색 다음 자리: 물감 다섯, 접시, 내 색 셋. MIX = 그 색의 섞은 양
-const plate=$('#plate');let bowl=null,dip=TUBES+1,held=null,trail=[]; // dip = 접시에 문지를 물감(마지막에 집은 것)
-const choose=i=>{color=i;erase=sip=false;if(mixing&&i!==PLATE)dip=i;state()};
-const pour=(i,name,q)=>{MIX[i]=q;setColor(i,name,q&&(q.hex||blend(q)))}; // hex = 스포이드로 집은 색 그대로(물감으로 똑같이 낼 수 없는 색). 양은 가장 가까운 것이라 접시에서 섞으면 그때부터 섞은 색
-const push=q=>{for(const i of[20,19])pour(i,'내 색 '+(i-17),MIX[i-1]);pour(18,'내 색 1',q)}; // 내 색 첫 자리에 넣고 나머지는 한 칸씩 민다
-$('#plate').hidden=$('#mine').hidden=!mixing;$('#low').classList.toggle('mixing',mixing);$('.b[data-b="3"]').hidden=!shelfNow.dots;
-if(!mixing)for(let i=0;i<12;i++)paintButton(i,'#colors',136,124);
-else{[...ORDER].forEach((c,k)=>{pour(TUBES+k,PAINTS[c],norm({[c]:1}));paintButton(TUBES+k,'#colors',136,124)});
-  const b=btn('','접시 씻기',()=>{if(!bowl)return;keep();bowl=null;pour(PLATE,'접시',null);put();state()},mk(136,124));b.id='wash';$('#colors').append(b); // 씻으면 섞은 색은 내 색으로 옮겨 남는다
-  MINE.forEach((i,k)=>{pour(i,'내 색 '+(k+1),shelfNow.mine[k]||null);paintButton(i,'#mine',92,84)});
-  bowl=shelfNow.bowl;pour(PLATE,'접시',bowl);color=bowl?PLATE:dip}
-function put(){if(!tour)shelf.put({bowl,mine:MINE.map(i=>MIX[i]).filter(Boolean)})}
-function keep(){const h=COLORS[PLATE][1],at=MINE.find(i=>COLORS[i][1]===h);if(!at)push(bowl);if(color===PLATE)color=at||18;if(dip>=PLATE)dip=TUBES+1}
-// 접시: 문지르면 마지막에 집은 물감이 섞이고, 톡 누르면 그 색을 집는다. 빈 접시는 톡 누르면 물감이 놓인다
-const onPlate=e=>{const r=plate.getBoundingClientRect(),k=Math.min(r.width/280,r.height/268);return[(e.clientX-r.left-r.width/2)/k,(e.clientY-r.top-r.height/2)/k,performance.now()]};
-plate.onpointerdown=e=>{if(held)return;try{plate.setPointerCapture(e.pointerId)}catch{}if(!bowl){bowl=MIX[dip];pour(PLATE,'접시',bowl)}held=onPlate(e);held.id=e.pointerId;trail=[held];drawPlate()};
-plate.onpointermove=e=>{if(held?.id!==e.pointerId)return;const n=onPlate(e),d=Math.hypot(n[0]-held[0],n[1]-held[1]);if(d<3)return;n.id=e.pointerId;
-  if(Math.hypot(n[0],n[1])<118&&!(tour&&dip===TUBES+2&&same(bowl,GREEN))){bowl=rub(bowl,MIX[dip],Math.min(d/100,(n[2]-held[2])*FAST));MIX[PLATE]=bowl;trail.push(n);if(trail.length>8)trail.shift()}held=n;drawPlate()};
-plate.onpointerup=plate.onpointercancel=e=>{if(held?.id===e.pointerId)rubbed()};addEventListener('tt:pause',()=>held&&rubbed());
-function rubbed(){held=null;trail=[];pour(PLATE,'접시',bowl);color=PLATE;erase=sip=false;put();state();const r=plate.getBoundingClientRect();drip(r.x+r.width/2,r.y+r.height/2)}
+const PAN=17,TUBES=12; // COLORS에서 열두 색 다음 자리: 튜브 다섯, 그 뒤로 만든 색(옛것부터)
+const choose=i=>{color=i;erase=sip=false;state()};
+const swatch=(i,box,w,h)=>{const b=btn('',COLORS[i][0],()=>choose(i),mk(w,h));b.dataset.c=i;$(box).prepend(b)};
+let mixes=[];function palette(){mixes=shelf.all.mixes;COLORS.length=pats.length=PAN;$('#mine').replaceChildren();mixes.forEach((q,k)=>{setColor(PAN+k,'만든 색 '+(mixes.length-k),hue(q));swatch(PAN+k,'#mine',92,84)})} // 새것이 맨 앞
+[...ORDER].map((c,k)=>[c,TUBES+k]).reverse().forEach(([c,i])=>{setColor(i,PAINTS[c],TUBE[c]);swatch(i,'#colors',136,124)});palette();color=TUBES+1;
+// 섞으러 갔다가 칠하던 그림으로: 주소의 at = [그림, 번호(새 종이면 0), 붓, 색, 확대]. 저장이 끝난 것을 보고 간다. 담지 못하면 그림을 잃으므로 가지 않는다
+async function toMix(){finish();const n=++loading,t=item;try{if(t?.raw)await store('readwrite',l=>l.put({id:t.id,pic:t.pic,at:t.at,raw:t.raw},[me,t.id]))}catch(e){return oops(e)}if(n!==loading)return;
+  const p=new URLSearchParams(location.search);p.set('at',JSON.stringify([cur,t?.id||0,brush,color,[view.s,view.x,view.y].map(v=>+v.toFixed(3))]));location.href='mix.html?'+p}
+async function fromMix(){const p=new URLSearchParams(location.search),at=p.get('at'),fresh=p.has('new');if(!at)return;p.delete('at');p.delete('new');history.replaceState(null,'','./'+(p.size?'?'+p:''));
+  let v;try{v=JSON.parse(at)}catch{}const[pic,id,b,c,z]=Array.isArray(v)?v:[];if(COLORS[c]&&c>=TUBES)color=c;if(fresh&&mixes.length)color=COLORS.length-1;state();const t=items.find(t=>t.id===id&&t.pic===pic&&!t.gone);lobby(false);
+  if(!PICS[pic]||id&&!t)return;if(b>=0&&b<SIZE.length)brush=b;await open(pic,t);if(z?.every(Number.isFinite)&&z[0]>=1&&z[0]<=5){view={s:z[0],x:z[1],y:z[2]};apply()}}
 // 붓에 색이 묻는다: 방울이 (x,y)에서 고른 붓으로 옮겨 간다. 보여 주기만 할 뿐, 색은 이미 바뀌어 있어 바로 칠할 수 있다
+const DROP='M0-30C10-14 20-4 20 9A20 20 0 0 1-20 9C-20-4-10-14 0-30Z';
 function drip(x,y){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;$('#drip')?.remove();const b=$(`.b[data-b="${brush}"] canvas`),r=b.getBoundingClientRect(),d=html(el('div',{id:'drip'}),`<svg viewBox="-26 -36 52 72"><path d="${DROP}" fill="${COLORS[color][1]}" stroke="${INK}" stroke-width="4"/></svg>`),X=r.x+r.width/2,Y=r.y+r.height/2;document.body.append(d);
   d.animate([{transform:`translate(${x}px,${y}px) scale(.5)`},{transform:`translate(${(x+X)/2+26}px,${Math.min(y,Y)-20}px) scale(1)`,offset:.45},{transform:`translate(${X}px,${Y}px) scale(.55)`}],{duration:520,easing:'ease-in-out'}).onfinish=()=>{d.remove();b.animate([{transform:'none'},{transform:'scale(1.3)'},{transform:'none'}],240)}}
 document.querySelectorAll('.b').forEach(b=>b.onclick=()=>{brush=+b.dataset.b;sip=false;state()});
-$('#rub').onclick=()=>{erase=!erase;sip=false;state()};$('#sip').onclick=()=>{sip=!sip;erase=false;state()};$('#undo').onclick=()=>{if(back1())save();state()};
+$('#rub').onclick=()=>{erase=!erase;sip=false;state()};$('#sip').onclick=()=>{sip=!sip;erase=false;state()};$('#undo').onclick=()=>{if(back1())save();state()};$('#mix').onclick=toMix;
 $('#back').onclick=pick;$('#print').onclick=()=>print();
-function drawPlate(){const x=clean(plate),wet=MIX[dip]&&blend(MIX[dip]),on=!erase&&!sip&&color===PLATE;if(got('dish')){shade(x,true);x.drawImage(IMG.dish,-128,-128,256,256);shade(x,false)}
-  x.lineJoin=x.lineCap='round';
-  if(bowl){const r=64;if(on)rim(x,r);x.beginPath();for(let a=0;a<=6.3;a+=.1){const q=r*(1+(on?0:.035*Math.sin(3*a+1)+.03*Math.sin(5*a)));x.lineTo(Math.cos(a)*q,Math.sin(a)*q)}x.fillStyle=blend(bowl);x.fill();
-    if(!held){x.strokeStyle='#ffffffa8';x.lineWidth=6;x.beginPath();x.arc(0,0,r-14,3.5,4.4);x.stroke()}}
-  if(trail.length>1){x.globalAlpha=.45;x.strokeStyle=wet;x.lineWidth=22;x.beginPath();trail.forEach(([a,b])=>x.lineTo(a,b));x.stroke();x.globalAlpha=1}
-  // 붓: 지금 문지르면 무슨 물감이 섞이는지 붓 끝이 알려 준다
-  if(wet&&got('brush','bristle')){x.translate(...held||[46,42]);x.rotate(.66);shade(x,true);x.drawImage(IMG.brush,-15,-141,30,142);shade(x,false);x.drawImage(tint(IMG.bristle,wet),-15,-141,30,142)}}
 function state(){const free=!erase&&!sip; // 고른 도구 표시는 붓, 지우개, 스포이드 가운데 하나에만
-  for(const b of document.querySelectorAll('[data-c]')){const i=+b.dataset.c,on=free&&i===color,h=COLORS[i][1],m=i>=MINE[0];b.setAttribute('aria-pressed',on);b.style.visibility=h?'':'hidden';if(h)dab(b.firstChild,m?on?30:29:on?46:43,h,on)}
-  if(mixing){cup($('#wash canvas'));$('#wash').style.opacity=bowl?1:.42;drawPlate()}
+  for(const b of document.querySelectorAll('[data-c]')){const i=+b.dataset.c,on=free&&i===color,h=COLORS[i][1],m=i>=PAN,key=[h,on,got('dab','shine')].join();b.setAttribute('aria-pressed',on);if(b.key!==key){b.key=key;dab(b.firstChild,m?on?30:29:on?46:43,h,on)}} // 만든 색이 많아도 바뀐 것만 다시 그린다
+  const q=mixes[color-PAN];$('#ratio').innerHTML=q&&!q.hex?bars(q):'';if(got('rub','dish')){const x=clean($('#mix canvas'));tool(x,IMG.dish,120,120);x.drawImage(IMG.rub,-38,-38,76,76)}
   for(const b of document.querySelectorAll('.b')){const n=+b.dataset.b,on=free&&n===brush;b.setAttribute('aria-pressed',on);b.style.opacity=erase&&n!==brush?.4:1;brushOn(b.firstChild,n,erase?WHITE:COLORS[color][1],on)}
   $('#rub').setAttribute('aria-pressed',erase);rubber($('#rub canvas'),erase);$('#sip').setAttribute('aria-pressed',sip);dropper($('#sip canvas'),sip);$('#undo').style.opacity=undo.length?1:.42}
 // 첫 화면: 연습하기는 mix.html, 작품 그리기는 그림 여섯. 그림 여섯에서 뒤로 누르면 다시 여기로
 const lobby=on=>{$('#first').hidden=!on;$('#pick').hidden=on;if(!on)home()};
 $('#to-practice').onclick=()=>location.href='mix.html'+location.search;$('#to-picture').onclick=()=>lobby(false);
-let ready=false;state();begin().catch(oops).then(()=>{ready=true;$('#pick').hidden||list();packAll()});
+let ready=false;state();begin().catch(oops).then(()=>{ready=true;$('#pick').hidden||list();return fromMix()}).then(packAll);
 addEventListener('resize',()=>$('#pick').hidden||list());
