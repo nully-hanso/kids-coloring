@@ -287,6 +287,29 @@ const parts={
     await rub(true,.3);const n=await now();await quick('#undo');await quick('#rub');await quick('#wash');await quick('#plate');assert.deepEqual(await now(),n,'뗀 바로 뒤');await wait(350);await quick('#undo');assert.equal(await js('undo.length'),n[0]-1,'0.3초 뒤에는 눌림');
     const a=await spot(.3,.3),b=await spot(.4,.3),r=await at('#rub'),d=await at('.tt-home');await touch('touchStart',a);await touch('touchMove',b);await touch('touchStart',b,d);await wait(30);assert.ok(await js(`!!stroke&&!$('#draw').hidden`),'문에 스쳐도 계속 칠해짐');await touch('touchEnd');await wait(350);assert.equal(await js(`location.pathname.includes('kids-coloring')`),true);
     await touch('touchStart',a);await touch('touchMove',b);await touch('touchEnd');await touch('touchStart',r);await wait(400);await touch('touchEnd');assert.equal(await js('erase'),false,'칠하던 때 닿은 손');await wait(50);await quick('#rub');assert.equal(await js('erase'),true)},
+  // 이끌 때: 목표 색에 닿으면 말해 주고, 손을 떼야 칭찬. 그동안 색은 그대로. 손가락과 펜슬, 물감 셋인 피부색, 끼어드는 멈춤
+  async '붓을 뗄 때'(t){const{js,shot,until,size,touch,pen,tap}=t,{lab,at,grab,poke,go2}=mixing(t),said=()=>js(`$('#words span').textContent`),ring=[];
+    const lead=async(s,a=2)=>{await js(`shelf.put({at:[${s},${a}]})`);await lab();await go2(s);await until(`act===${a}&&mine`);ring.length=0;for(let i=0;i<12;i++)ring.push(await at(400+Math.cos(i*.524)*85,372+Math.sin(i*.524)*85))};
+    const by={손가락:{down:q=>touch('touchStart',q),move:q=>touch('touchMove',q),up:()=>touch('touchEnd')},펜슬:{down:q=>pen('Pressed',q,.3),move:q=>pen('Moved',q,.3),up:()=>pen('Released',ring[0],0)}};
+    const draw=async(w,stop,n=600)=>{await w.down(ring[0]);for(let i=1;i<n;i++){await w.move(ring[i%12]);await wait(12);if(stop&&await js(stop))return}},on=async(w,n)=>{for(let i=0;i<n;i++){await w.move(ring[i%12]);await wait(12)}};
+    for(const[n,w]of Object.entries(by)){await lead(1);if(n==='손가락'){await grab('b');await draw(w,'p.b>.05');assert.equal(await js('there'),false);await w.up();assert.deepEqual(await js('[mine,!!pressed]'),[true,false],'닿기 전에 떼면 이어서');assert.ok(!/지나/.test(await said()))}else await grab('b');
+      await draw(w,'there');assert.equal(await said(),'초록이 됐어! 이제 붓을 떼.');const q=await js('p');await on(w,250);assert.deepEqual(await js('p'),q,'오래 문질러도 그 색');assert.deepEqual(await js('[mine,!!pressed,down!==false]'),[true,false,true],'손이 닿아 있으면 칭찬이 안 나옴');assert.equal(await said(),'초록이 됐어! 이제 붓을 떼.');await shot('붓떼기-'+n);
+      await w.up();await until('!!pressed');assert.ok(/^초록이 됐어! 노랑이랑/.test(await said()));await until('now()>shown+520');await tap('#words');await until('act===3&&mine')}
+    // 혼자 할 때는 안 멈추고 지나갈 수 있음
+    await grab('b');await draw(by.손가락,'p.b>.99');assert.equal(await js('there'),false);await touch('touchEnd');assert.equal(await js('mine'),true);
+    // 피부색 둘: 가운데 색에서도 말하고, 떼면 다음 물감으로. 떼지 않고 또 문질러도 그대로
+    for(const[a,c,last]of[[2,'w','하양'],[4,'b','파랑']]){await lead(8,a);await grab('r');await draw(by.손가락,'there');assert.equal(await said(),'주황이 됐어! 이제 붓을 떼.');const q=await js('p');await on(by.손가락,80);assert.deepEqual(await js('p'),q);await shot('붓떼기-가운데'+a);await touch('touchEnd');assert.equal(await said(),`이제 ${last}을 문질러 볼까?`);assert.equal(await js('mine'),true);
+      await draw(by.손가락,'there');await touch('touchEnd');assert.deepEqual(await js('p'),q,'같은 물감을 다시 대도 그대로');await grab(c);await draw(by.손가락,'there');assert.equal(await said(),'피부색이 됐어! 이제 붓을 떼.');await touch('touchEnd');await until('!!pressed')}
+    // 끼어들기: 닿은 채 멈춤, 화면 가림, 사라진 up, 취소. 어느 것도 멈춰 버리지 않고 칭찬으로 간다
+    const veil=v=>js(`Object.defineProperty(document,'hidden',{configurable:true,get:()=>${v}});document.dispatchEvent(new Event('visibilitychange'))`);
+    for(const how of['가림','멈춤','up 없음','취소'])for(const s of[1,8]){await lead(s);await grab(s===1?'b':'r');await draw(by.손가락,'there');
+      if(how==='가림'){await veil(true);await touch('touchEnd');await wait(200);assert.equal(await js('!!pressed'),false);await veil(false)}
+      if(how==='멈춤'){await js(`TT.pause?TT.pause():document.querySelector('.tt-stop').click()`);await until(`$('.tt-veil')&&stopped`);await touch('touchEnd');await tap('.tt-go')}
+      if(how==='up 없음'){await js('st.onpointerup=st.onpointercancel=null');await touch('touchEnd')}
+      if(how==='취소')await touch('touchCancel');
+      if(s===1)await until('!!pressed');else{await until(`/이제 하양/.test($('#words span').textContent)`);assert.deepEqual(await js('[mine,down]'),[true,false],how);await grab('w');assert.equal(await js('held'),'w')}}
+    // 휴대폰에서도 두 줄 안쪽
+    await size(390,844);await lead(8);await grab('r');await draw(by.손가락,'there');await shot('붓떼기-휴대폰');assert.ok(await js(`(()=>{const e=$('#words span');return e.getClientRects()[0].height<=2.2*parseFloat(getComputedStyle(e).lineHeight)})()`));await touch('touchEnd')},
   // 섞은 색 쓰기 안내: 한 번만 나오고, 끝까지 하든 도중에 나가든 그림·되돌리기·접시·내 색·고른 색이 그대로
   async '안내'(t){const{js,shot,until,size,touch,tap,go,enter,openPic,openMine,back,rested,spot,rub}=t,wait=ms=>new Promise(r=>setTimeout(r,ms)),long=s=>until(s).catch(()=>until(s)).catch(()=>until(s)), // 시범은 5초보다 길다
       all=()=>js(`(()=>{const d=paint.getImageData(0,0,W,H).data;let h=0;for(let i=0;i<d.length;i++)h=(h*31+d[i])|0;return JSON.stringify([h,undo.length,bowl,MINE.map(i=>MIX[i]),MIX[PLATE],color,dip,brush,erase,!!item,items.length,{...shelf.all,guided:0}])})()`),

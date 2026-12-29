@@ -17,7 +17,7 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 #who{position:fixed;left:24px;bottom:0;width:min(290px,33dvh)}#who>svg{display:block;width:100%}#who .tip path:last-child{transition:fill .2s}
 #say{position:fixed;left:24px;bottom:calc(min(290px,33dvh)*1.24 + 30px);width:292px;background:#fff;border:3px solid var(--ink);border-radius:26px}
 #words{display:flex;align-items:center;gap:8px;width:100%;min-height:104px;padding:16px 14px 6px 22px;text-align:left;font:600 24px/1.4 var(--tt-body);word-break:keep-all}
-#words span{flex:1}#words .i{flex:none;width:30px;height:30px;stroke-width:3}#words:not(.wait) .i{visibility:hidden}#words.wait .i{animation:nudge 1.2s ease-in-out infinite}
+#words span{flex:1;text-wrap:balance}#words .i{flex:none;width:30px;height:30px;stroke-width:3}#words:not(.wait) .i{visibility:hidden}#words.wait .i{animation:nudge 1.2s ease-in-out infinite}
 @keyframes nudge{50%{transform:translateX(6px)}}
 #row{display:flex;justify-content:space-between;padding:0 8px 6px}#row button{height:48px;padding:0 12px;display:flex;align-items:center;gap:6px;font:400 19px/1 var(--tt-ko);color:var(--tt-ink)}#row .i{width:22px;height:22px;stroke-width:2.6}
 #say .tail{position:absolute;left:96px;top:100%;width:36px;height:26px;margin-top:-3px;overflow:visible;pointer-events:none}
