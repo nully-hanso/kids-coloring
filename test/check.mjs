@@ -59,10 +59,17 @@ function mixing({js,until,cdp,touch,tap}){
     stir=async(stop='even()',n=1500)=>{let to=[-.2,0],p=[-.2,0];await touch('touchStart',await on(...p));for(let i=1;i<n;i++){if(i%12===0){if(await js(stop))break;to=await js(i%24?`(()=>{let s=0,x=0,y=0;for(const c of CELLS){const t=dish.t[c];s+=t;x+=t*(c%N);y+=t*(c/N|0)}return[(x/s-C)/C,(y/s-C)/C]})()`:`(()=>{const all=dish.sum.reduce((a,v)=>a+v),m={};for(const c of CELLS){const t=dish.t[c];if(t<.15||c%3)continue;const g=m[(c%N>>4)+','+((c/N|0)>>4)]??=[0,0,0,0];for(let k=0;k<5;k++)g[0]+=Math.abs(dish.a[c*5+k]/t-dish.sum[k]/all);g[1]+=c%N;g[2]+=c/N|0;g[3]++}const b=Object.values(m).filter(g=>g[3]>8).sort((a,b)=>b[0]/b[3]-a[0]/a[3])[0];if(!b)return[0,0];const q=[(b[1]/b[3]-C)/C,(b[2]/b[3]-C)/C],l=Math.hypot(...q);return l>.72?q.map(v=>v*.72/l):q})()`)}
       p=p.map((v,k)=>v+(to[k]-v)*.12);await touch('touchMove',await on(p[0]+.22*Math.cos(i*.5),p[1]+.22*Math.sin(i*.5)))}const e=await js('even()');await touch('touchEnd');await paint();if(e&&stop==='even()')assert.equal(await js('state.ready'),true,'떼기 전에 다 섞였으면 뗀 뒤에도')},
     paint=()=>js(`new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())))`), // 한 번 그려질 때까지
+    // 움직이는 것(sel)이 접시와 겹치는 동안 늘 그 앞에 있는지 프레임마다 잰다. 돌려주는 값: [접시와 겹친 프레임, 그중 뒤에 있던 프레임, 손을 뗀 뒤(out 없음) 겹친 프레임]
+    watch=(sel,under='#mid,#pair,#tubes,#tools')=>js(`(()=>{if(!$('#hits')){const s=document.createElement('style');s.id='hits';s.textContent='#stage *{pointer-events:auto!important}';document.head.append(s);s.sheet.disabled=true}
+      const el=document.querySelector('${sel}'),n=[0,0,0];window.seen=n;const id=window.watching=(window.watching||0)+1,mine=e=>e===el||el.contains(e);
+      const step=()=>{if(window.watching!==id)return;const css=$('#hits').sheet;css.disabled=false;const d=cv.getBoundingClientRect();let on=0,bad=0;for(const e of[el,...el.querySelectorAll('i,img')]){if(getComputedStyle(e).visibility==='hidden'||+getComputedStyle(el).opacity<.05)continue;const q=e.getBoundingClientRect();if(!q.width)continue;
+        for(let i=1;i<6;i++)for(let j=1;j<6;j++){const x=q.x+q.width*i/6,y=q.y+q.height*j/6;if(Math.hypot(x-d.x-d.width/2,y-d.y-d.height/2)>d.width/2)continue;const l=document.elementsFromPoint(x,y),a=l.findIndex(mine);if(a<0)continue;on++;if(l.slice(0,a).some(o=>o.closest('${under}')))bad++}}
+        css.disabled=true;if(on){n[0]++;if(bad)n[1]++;if(!el.classList.contains('out'))n[2]++}requestAnimationFrame(step)};requestAnimationFrame(step)})()`),
+    seen=()=>js(`(()=>{window.watching++;$('#hits').remove();return window.seen})()`),
     // 만들 색을 눌러 섞는 화면으로
     to=async id=>{if(/^[ckwm]/.test(id)){const b=+id.slice(1);if(await js('fan')!==b)await tap(`#wheel>.dab:nth-child(${b+1})`);await until(`!$('#fan').getAnimations({subtree:true}).some(a=>a.playState==='running')`)}await tap(`[data-id=${id}]`);await until(`!$('#stage').hidden`);await paint()},
     make=async(id,k=1)=>{for(const[c,q]of await js(`Object.entries(norm(RECIPES['${id}'][1])).filter(e=>e[1])`))await fill(c,q*k*.97);await stir()};
-  return{lab,loaded,mid,fill,squeeze,stir,on,to,make,paint}}
+  return{watch,seen,lab,loaded,mid,fill,squeeze,stir,on,to,make,paint}}
 
 // 문·멈춤·도구·종이가 서로 겹치지 않고, 칠하는 화면은 모두 화면 안에 있는지
 const layoutOf=js=>async(what,inside)=>assert.deepEqual(await js(`(()=>{const e=[...document.querySelectorAll('button,a,#paper,#mine')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&!e.closest('#mine button')),bad=[];
@@ -307,11 +314,20 @@ const parts={
     await to('c10');await fill('y',.3);await fill('b',.8);await stir();assert.equal(await js('!!made.c10'),false);assert.equal(await js(`$('#go').hidden||$('#say').textContent`),'');const q=await js('blend(mixNow())');await tap('#go');await until(`location.pathname.endsWith('/kids-coloring/')&&typeof items==='object'&&ready&&!$('#pick').hidden`);assert.deepEqual(await js('[COLORS[color][1],location.search]'),[q,'?mock=1'],'그 색을 들고 그림 고르기로');
   },
   // 크기마다: 단추가 화면 안에 있고 서로 겹치지 않는다
-  async '섞는 화면 크기'(t){const{js,shot,size}=t,{lab}=mixing(t);
+  async '섞는 화면 크기'(t){const{js,shot,size,until,touch,tap}=t,{lab,mid,on,watch,seen}=mixing(t);
     const bad=()=>js(`(()=>{const e=[...document.querySelectorAll('#bar button,#bar a,#tubes button,#tools button,#look,#sir,#go,#two,#pair figcaption,#say,#ask button,.dab,#free')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'),R=e.map(e=>e.getBoundingClientRect()),n=e=>e.id||e.ariaLabel||e.textContent,o=[];R.forEach((a,i)=>{if(a.left<-1||a.top<20||a.right>innerWidth+1||a.bottom>innerHeight+1)o.push(n(e[i])+' 밖');R.forEach((b,j)=>{const x=Math.min(a.right,b.right)-Math.max(a.left,b.left),y=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);if(j>i&&x>2&&y>2)o.push(n(e[i])+' × '+n(e[j]))})});return o})()`);
     for(const[w,h]of[[1180,820],[1180,734],[1133,660],[1024,768],[1366,1024],[820,1180],[1024,1366],[390,844],[844,390]]){await size(w,h);await lab();await js('fan=1;draw()');await wait(400);await shot(`색모음-${w}x${h}`);assert.deepEqual(await bad(),[],`색 모음 ${w}x${h}`);
       await js(`void start('c9');put(1,.25);put(2,.76);quick()`);await wait(200);await shot(`섞기-${w}x${h}`);assert.deepEqual(await bad(),[],`섞기 ${w}x${h}`);
       await js(`made.c2=1;void start('c2')`);await wait(200);assert.deepEqual(await bad(),[],`레시피 묻기 ${w}x${h}`);await shot(`묻기-${w}x${h}`)}
+    // 튜브는 집어서 짜고 돌아갈 때까지, 숟가락과 동그라미는 움직이는 동안 늘 접시 앞에 있다
+    const front=(n,what)=>{assert.ok(n[0]>5,what+' 접시 위에 온 적이 있음 '+n);assert.equal(n[1],0,what+' 접시 뒤로 감 '+n)};
+    for(const[k,w,h]of[['가로',1180,820],['세로',820,1180],['휴대폰',390,844],['눕힌-휴대폰',844,390]]){await size(w,h);await lab();await js(`void start(null)`);await wait(200);
+      for(const c of'rybwk'){const p=await mid(`#tubes [data-c=${c}]`);await watch(`#tubes [data-c=${c}]`);await touch('touchStart',p);await until(`dish.sum[K.indexOf('${c}')]>.12`);await shot(`짜는-중-${k}-${c}`);await touch('touchEnd');await until(`!$('#tubes .out')`);await wait(650);const n=await seen();front(n,k+' 튜브 '+c);assert.ok(n[2]>2,k+' 튜브 '+c+' 돌아갈 때도 잼 '+n)}
+      // 떼자마자 튜브가 아직 접시 위에 있을 때 그 자리를 문질러도 접시가 받는다
+      {const was=await js('dish.sum[0]');await js(`$('#tubes [data-c=r]').addEventListener('pointerup',()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{const r=$('#tubes [data-c=r] span').getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,d=cv.getBoundingClientRect();window.under=[Math.hypot(x-d.x-d.width/2,y-d.y-d.height/2)<d.width/2,!!document.elementFromPoint(x,y).closest('#dish')]})),{once:true})`);
+        await touch('touchStart',await mid('#tubes [data-c=r]'));await until(`dish.sum[0]>${was}+.05`);await touch('touchEnd');await until('window.under');assert.deepEqual(await js('under'),[true,true],k+' 돌아가는 튜브가 손을 가로채지 않음');await until(`!$('#tubes .out')`);await wait(650)}
+      await tap('#spoon');await watch('#ladle');await touch('touchStart',await on(-.1,0));await touch('touchMove',await on(-.2,.1));await wait(300);await shot(`덜어내는-중-${k}`);await touch('touchEnd');front(await seen(),k+' 숟가락');
+      await tap('#rub');await watch('#ball','#paint,#tracks,#ends');await touch('touchStart',await on(-.2,0));for(let i=0;i<8;i++){await touch('touchMove',await on(-.2+i*.03,.1));await wait(30)}await shot(`섞는-중-${k}`);await touch('touchEnd');front(await seen(),k+' 동그라미')}
   },
   async '색 모음'(t){const{js,shot,until,tap,size}=t,{lab,fill,stir,to,make,paint}=mixing(t);
     await lab();assert.deepEqual(await js(`[document.querySelectorAll('#wheel .dab').length,document.querySelectorAll('#extra .dab').length,Object.keys(RECIPES).length]`),[12,4,43],'열두 색, 따로 남긴 넷, 서른아홉과 넷');
@@ -334,14 +350,14 @@ const parts={
     assert.ok(!/쉬움|쉬워|어려|난이도|도전|성장|살색|틀렸/.test(await js(`Promise.all(['mix.html','lesson.js','mixing.js','colors.js','mix.js','index.html','paint.js'].map(f=>fetch(f).then(r=>r.text()))).then(l=>l.join(' ').replace(/\\/\\/.*/g,''))`)),'쓰지 않는 말');
   },
   // 처음 한 번: 시범과 네 차례를 끝까지. 시범의 건너뛰기는 시범만, 네 차례의 건너뛰기는 네 차례만
-  async '튜토리얼'(t){const{js,shot,until,touch,tap,go,person}=t,{lab,loaded,fill,squeeze,stir}=mixing(t),long=s=>until(s).catch(()=>until(s)),said=s=>long(`$('#say').textContent==='${s}'`),
+  async '튜토리얼'(t){const{js,shot,until,touch,tap,go,person}=t,{lab,loaded,fill,squeeze,stir,watch,seen}=mixing(t),long=s=>until(s).catch(()=>until(s)),said=s=>long(`$('#say').textContent==='${s}'`),
       next=async s=>{await said(s);await until(`$('#teach').classList.contains('next')&&performance.now()-openAt>420`);await touch('touchStart',[600,400]);await touch('touchEnd')};
     await person('가');await go();await lab(null);await until(`now==='s1'`);await said('같이 초록을 만들어 보자.');await wait(700);assert.equal(await js(`$('#say').textContent`),'같이 초록을 만들어 보자.','눌러야 넘어감');await shot('튜토리얼-처음');
-    await next('같이 초록을 만들어 보자.');await next('꾹 누르고 있으면 물감이 나와.');await until('dish.sum[1]>.1');await shot('튜토리얼-짜기-시범');
+    await next('같이 초록을 만들어 보자.');await said('꾹 누르고 있으면 물감이 나와.');const front=async what=>{const n=await seen();assert.ok(n[0]>5&&!n[1],what+' 접시 앞 '+n)};await watch('#tubes [data-c=y]');await next('꾹 누르고 있으면 물감이 나와.');await until('dish.sum[1]>.1');await shot('튜토리얼-짜기-시범');await until('dish.sum[1]>.3');await front('시범 튜브');
     await js(`$('.tt-stop').click()`);await until(`$('.tt-veil')`);await wait(100);const v=await js('dish.sum[1]');await wait(500);assert.equal(await js('dish.sum[1]'),v,'멈추면 시범도 멈춤');await tap('.tt-go');
     await next('줄 끝에 닿으면 손을 떼는 거야.');await said('노랑을 꾹 눌러 봐.');assert.equal(await js('dish.sum[1]'),0,'빈 접시에서 내 차례');await wait(400);await shot('튜토리얼-네차례');
     await fill('y',.2);await said('노랑을 줄 끝까지 더 짜 봐.');await squeeze('y',`$('#say').textContent.includes('이제 손을 떼')`);await said('이번에는 파랑이야.');await squeeze('b',`$('#say').textContent.includes('이제 손을 떼')`);await next('잘 짰어!');
-    await next('이제 문질러서 섞는 거야.');await until('touch');await wait(1500);await shot('튜토리얼-섞기-시범');await next('문지른 자리만 섞여.');await said('문질러 섞기를 눌러 봐.');await tap('#rub');await said('노랑과 파랑을 문질러 봐.');
+    await next('이제 문질러서 섞는 거야.');await until('touch');await watch('#hand');await wait(1500);await shot('튜토리얼-섞기-시범');await front('시범 손');await next('문지른 자리만 섞여.');await said('문질러 섞기를 눌러 봐.');await tap('#rub');await said('노랑과 파랑을 문질러 봐.');
     await stir(`$('#say').textContent==='초록이 됐어! 이제 손을 떼.'`);await next('네가 초록을 만들었어!');await until(`document.querySelectorAll('#ask button').length===2`);await wait(150);await shot('튜토리얼-고르기');assert.equal(await js('shelf.all.made.c10'),1);
     await tap('#ask button:nth-child(1)');await until(`location.pathname.endsWith('/kids-coloring/')&&typeof items==='object'&&ready`);assert.equal(await js('mixes.length'),1,'만든 초록을 들고 감');
     // 사람마다 처음 한 번

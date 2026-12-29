@@ -61,11 +61,11 @@ figcaption{display:flex;justify-content:space-around;padding-top:6px;color:#4323
 .busy #ends{display:none}#ends{pointer-events:none;overflow:visible;fill:none;stroke:#43230F;stroke-opacity:.5;stroke-width:.014;stroke-dasharray:.035 .025}
 /* 문지르는 동그라미: 자리와 크기는 mixing.js ball()이 정한다. 하얀 물감에서도 검정 물감에서도 보이게 흰 띠를 가는 갈색 두 줄로 감싼다 */
 #ball{position:absolute;aspect-ratio:1;border-radius:50%;z-index:2;pointer-events:none;translate:-50% -50%;opacity:0;transition:opacity .15s;background:#ffffff26;border:3px solid #fffffff0;box-shadow:0 0 0 1.5px #6B3F1D99,inset 0 0 0 1px #6B3F1D66,0 3px 7px #4b3a2455}#ball.in{opacity:1}
-#ladle{display:none;position:absolute;width:90px;margin:-128px 0 0 -20px;pointer-events:none;filter:drop-shadow(0 6px 5px #4b3a2455)}
+#ladle{display:none;position:absolute;z-index:3;width:90px;margin:-128px 0 0 -20px;pointer-events:none;filter:drop-shadow(0 6px 5px #4b3a2455)}
 
 #tubes button{position:relative;width:calc(var(--tw)*2.543);height:var(--tw)}
-#tubes span{position:absolute;inset:0;transform-origin:2px 50%;transition:transform .6s cubic-bezier(.4,0,.2,1)}
-#tubes .out{z-index:1}
+/* 손은 제자리의 단추가 받는다: 돌아가는 튜브가 접시를 문지르는 손을 가로채지 않게 */
+#tubes span{pointer-events:none;position:absolute;inset:0;transform-origin:2px 50%;transition:transform .6s cubic-bezier(.4,0,.2,1)}
 #tubes i{position:absolute;left:50%;top:50%;width:var(--tw);height:calc(var(--tw)*2.543);transform:translate(-50%,-50%) rotate(-90deg);background:center/100% 100%;filter:drop-shadow(-3px 2px 3px #4b3a2455)}
 #tubes i+i,#tubes .on i{visibility:hidden}#tubes .on i+i{visibility:visible}
 #tools button{position:relative;width:100%;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px}
@@ -102,8 +102,10 @@ figcaption{display:flex;justify-content:space-around;padding-top:6px;color:#4323
 #skip{grid-area:2/2;align-self:end;position:relative;z-index:8;min-height:48px;padding:.11em 6px 0;font:400 18px/1.15 var(--tt-ko);color:#43230F;pointer-events:auto;text-decoration:underline;text-decoration-color:#43230F55;text-underline-offset:5px;word-break:keep-all}.demo #skip{color:#FFF6E6;text-decoration-color:#FFF6E688}#skip[hidden]{display:none}
 /* 시범: 방이 어두워지고 접시와 지금 쓰는 것만 밝다. 네 차례: 밝고, 지금 누를 것 말고는 흐리다 */
 #dim{position:absolute;inset:0 0 calc(-1*env(safe-area-inset-bottom,0px));background:#2b1a0c;opacity:0;pointer-events:none;transition:opacity .4s;z-index:1}.demo #dim{opacity:.5}#mid,#pair{z-index:2}#pair{position:relative}.demo figcaption{color:#FFF6E6}
-#tubes .lit{z-index:3}#tools .lit{z-index:3}.demo #tools .lit b{color:#FFF6E6}
-.off{pointer-events:none}#tubes .off,#tools .off{opacity:.32}#tubes button,#tools button{transition:opacity .3s}#dish.still{pointer-events:none}
+#tools .lit{z-index:3}.demo #tools .lit b{color:#FFF6E6}
+/* 접시(#mid 2)보다 앞. 떼고 제자리로 돌아가는 0.6초 동안에도 앞에 남는다 */
+#tubes button{z-index:0;transition:opacity .3s,z-index 0s .6s}#tubes :is(.out,.lit){z-index:3;transition:opacity .3s}
+.off{pointer-events:none}#tubes .off,#tools .off{opacity:.32}#tools button{transition:opacity .3s}#dish.still{pointer-events:none}
 #shield{position:absolute;inset:0;z-index:7;display:none;touch-action:none}.shut #shield{display:block}
 #ring{position:absolute;z-index:4;pointer-events:none;border:5px solid #FFF3C9;box-shadow:0 0 0 3px #C9822F,0 0 22px 6px #FFD98A;animation:glow 1.5s ease-in-out infinite}#ring[hidden]{display:none}@keyframes glow{50%{opacity:.45}}
 #hand{position:absolute;left:0;top:0;z-index:6;pointer-events:none;opacity:0;width:clamp(96px,17cqmin,170px)}#hand.in{opacity:1}#hand img{display:block;width:100%;margin:-2% 0 0 -5%;transform-origin:5% 2%;transition:transform .15s;filter:drop-shadow(5px 9px 7px #2b1a0c66)}#hand.press img{transform:scale(.93)}
