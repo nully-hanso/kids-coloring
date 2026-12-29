@@ -1,26 +1,29 @@
 // 물감 섞기: mix([빨강,노랑,파랑,하양,검정]의 양) → '#RRGGBB'. 양은 비율만 뜻이 있다
 // 쿠벨카-뭉크: 물감마다 빛(빨강·초록·파랑)을 먹는 정도 K 셋, 되돌리는 정도 S 셋. 양만큼 더한 K/S로 겉에 보이는 빛을 구한다
 const PAINT=[[.321,9.68,5.16,13.3,.407,.162],[.000742,.312,36.9,2.04,3.13,.0347],[22.6,3.99,.908,.188,1,6.25],[.00321,.00188,.00545,13.1,5.83,8.83],[10,4.5,6.8,.58,.26,.48]];
-function mix(amount){return'#'+[0,1,2].map(c=>{let k=0,s=0;amount.forEach((n,i)=>{k+=n*PAINT[i][c];s+=n*PAINT[i][c+3]});
-  const q=k/s,v=1+q-Math.sqrt(q*q+2*q);return Math.round(255*(v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055)).toString(16).padStart(2,'0')}).join('').toUpperCase()}
+const light=amount=>[0,1,2].map(c=>{let k=0,s=0;amount.forEach((n,i)=>{k+=n*PAINT[i][c];s+=n*PAINT[i][c+3]});const q=k/s;return 1+q-Math.sqrt(q*q+2*q)});
+const mix=amount=>'#'+light(amount).map(v=>Math.round(255*(v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055)).toString(16).padStart(2,'0')).join('').toUpperCase();
 // 여기부터는 양을 이름표 {r,y,b,w,k}로 적는다
 const ORDER='rybwk',PAINTS={r:'빨강',y:'노랑',b:'파랑',w:'하양',k:'검정'},blend=q=>mix([...ORDER].map(c=>q[c]||0));
 const TUBE=Object.fromEntries([...ORDER].map(c=>[c,blend({[c]:1})]));
 const norm=q=>{const s=[...ORDER].reduce((a,c)=>a+(q[c]||0),0);return Object.fromEntries([...ORDER].map(c=>[c,(q[c]||0)/s]))};
-// 문지르기: 접시 색 q에 물감 c를 d(접시 반지름의 몇 배)만큼 문지른다. 끝에서 끝까지 16배
-// 가운데(초록)는 느리게, 양 끝은 빠르게 지나 가운데에서 멈추기 쉽다
-const ROAD=16,FAST=4.5/1000; // FAST: 손이 아무리 빨라도 1ms에 이만큼(반지름의 배)까지만 섞인다. 부르는 쪽이 d를 줄여서 준다
+// 눈에 보이는 색 차이(OKLab, 100배)
+const eye=q=>{const[r,g,b]=light([...ORDER].map(c=>q[c]||0)),l=Math.cbrt(.4122*r+.5363*g+.0515*b),m=Math.cbrt(.2119*r+.6807*g+.1074*b),n=Math.cbrt(.0883*r+.2817*g+.63*b);
+  return[21.05*l+79.36*m-.41*n,197.8*l-242.86*m+45.06*n,2.59*l+78.28*m-80.87*n]};
+// 문지르기: 접시 색 q에 물감 c를 d(접시 반지름의 몇 배)만큼 문지른다. 물감 양이 아니라 눈에 보이는 색이 문지른 거리만큼 고르게 변한다
+const PACE=1.5,FAST=4.5/1000; // PACE: 반지름 한 번에 변하는 색. FAST: 손이 아무리 빨라도 1ms에 이만큼(반지름의 배)까지만 섞인다. 부르는 쪽이 d를 줄여서 준다
 // c는 물감 하나의 이름표이거나 섞어 둔 내 색
-function rub(q,c,d){const to=typeof c==='string'?norm({[c]:1}):c,part=()=>1-[...ORDER].reduce((n,o)=>n+Math.abs(q[o]-to[o]),0)/2; // 접시에 c가 든 정도 0~1
-  for(;d>1e-9;d-=.1){const p=part(),n=p+Math.min(d,.1)*1.86/ROAD*(.35+3.2*(p-.5)**2);if(n>1-1e-6)return{...to};const k=(n-p)/(1-p);q=Object.fromEntries([...ORDER].map(o=>[o,q[o]+(to[o]-q[o])*k]))}
+function rub(q,c,d){const to=typeof c==='string'?norm({[c]:1}):c;
+  for(;d>1e-9;d-=.5){const from=eye(q),step=Math.min(d,.5)*PACE,at=k=>Object.fromEntries([...ORDER].map(o=>[o,q[o]+(to[o]-q[o])*k])),gone=k=>Math.hypot(...eye(at(k)).map((v,i)=>v-from[i]));
+    if(gone(1)<=step)return{...to};let lo=0,hi=1;for(let i=0;i<24;i++){const k=(lo+hi)/2;gone(k)<step?lo=k:hi=k}q=at(hi)}
   return q}
 const lab=h=>{const[r,g,b]=[1,3,5].map(i=>{const v=parseInt(h.substr(i,2),16)/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}),f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116,
   x=f((.4124*r+.3576*g+.1805*b)/.9505),y=f(.2126*r+.7152*g+.0722*b),z=f((.0193*r+.1192*g+.9505*b)/1.089);return[116*y-16,500*(x-y),200*(y-z)]};
 const far=(p,q)=>{const a=lab(blend(p)),b=lab(blend(q));return Math.hypot(...a.map((v,i)=>v-b[i]))};
-// 목표와 같은 색으로 보이는지. 갈색은 셋이 섞여 폭이 좁으니 조금 더 넉넉하게 본다
-const same=(p,goal)=>far(p,goal)<(goal.r&&goal.y&&goal.b?20:15);
+// 목표와 같은 색으로 보이는지. 노랑과 빨강이 든 목표는 문지르는 폭이 좁으니 조금 더 넉넉하게 본다
+const same=(p,goal)=>far(p,goal)<(goal.r&&goal.y?21:15);
 // 다음에 집을 물감: 목표에 가장 가까이 데려가는 것. 지금 집은 것(held)으로 아직 가까워지면 바꾸라고 하지 않는다
-function advise(p,goal,use,held){const now=far(p,goal),best={};for(const c of use){best[c]=now;for(let d=.25;d<24;d*=1.25)best[c]=Math.min(best[c],far(rub(p,c,d),goal))}
+function advise(p,goal,use,held){const now=far(p,goal),best={};for(const c of use){best[c]=now;for(let q=p,i=0;i<100&&q[c]<1;i++)best[c]=Math.min(best[c],far(q=rub(q,c,.5),goal))}
   const min=Math.min(...Object.values(best));if(min>now-.3)return null;return best[held]<Math.max(min+3,now-2)?held:[...use].find(c=>best[c]===min)}
 
 // 사람마다 어디까지 했는지와 내 색. 그림처럼 열쇠에 사람을 붙인다. done = 마친 단계, at = [하던 단계, 장면], open = 새 팔레트가 열림, dots = 점 붓이 생김, mine = 내 색, bowl = 접시
