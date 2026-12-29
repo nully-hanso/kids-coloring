@@ -29,7 +29,6 @@ const shout=t=>{document.querySelectorAll('.turn').forEach(e=>e.remove());const 
 
 function blankTour(){paint.putImageData(tour.pic,0,0);undo=[];stroke=held=null;trail=[];forget();bowl=null;pour(PLATE,'접시',null);color=dip=TUBES;brush=0;erase=sip=false;state()}
 function startTour(){tour={run:0,mine:false,up:0,quiet:0,stop:null,pic:paint.getImageData(0,0,W,H),undo,bowl,color,dip,brush};
-  if(!$('#jua'))document.head.append(el('link',{id:'jua',rel:'stylesheet',href:'https://fonts.googleapis.com/css2?family=Jua&display=swap'}));
   document.body.insertAdjacentHTML('beforeend','<svg id="tour" aria-hidden="true"><g class="dim"></g><g class="halo"></g><g class="hand"></g></svg>');show1()}
 async function show1(){tour.run++;tour.mine=false;tour.since=performance.now();blankTour();tip=[innerWidth*(right()?.4:.6),innerHeight+60];await rest(500);
   for(const s of STOPS){const at=s.at();dim(at,...s.way&&s.ok==='#plate'?[mid(`.b[data-b="${brush}"]`)]:[]);const from=s===STOPS[4]||s===STOPS[3]?[at[0]+(s===STOPS[3]?at[2]*.42:0),at[1]]:at;await glide([tip,from],700);await glide([tip,[tip[0],tip[1]-10],tip],240);await s.act(at);await rest(s.way?800:450)}

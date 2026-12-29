@@ -95,14 +95,14 @@ const html=(e,s)=>(e.insertAdjacentHTML('beforeend',s),e);
 const PEG=t=>`<svg class="peg" viewBox="0 0 20 38"><path d="M4 2h12l1.500 14L16 36h-4.500L10 26 8.500 36H4L2.500 16z" fill="${COLORS[[0,2,5,4,8,1][t.id%6]][1]}" stroke="#26302D" stroke-width="1.800" stroke-linejoin="round"/><path d="M3 15.500h14" stroke="#26302D" stroke-width="1.800"/></svg>`;
 const ARROW=up=>`<span class="go"><svg class="i" viewBox="0 0 24 24"><path d="${up?'M12 19V5M6 11l6-6 6 6':'M12 5v14M6 13l6 6 6-6'}"/></svg></span>`;
 const of=(i,gone)=>items.filter(t=>t.thumb&&t.pic===i&&!!t.gone===gone).sort((a,b)=>gone?b.gone-a.gone:b.at-a.at);
-function home(){$('#mix').hidden=false;room=-1;tidy=false;$('#home').hidden=false;$('#room').hidden=$('#up').hidden=true;
+function home(){room=-1;tidy=false;$('#home').hidden=false;$('#room').hidden=true;$('#up').setAttribute('aria-label','첫 화면으로');
   $('#home').replaceChildren(...NAMES.map((name,i)=>{const mine=of(i,false),s=el('div',{className:'spot'+(mine.length?' rope':'')});
     if(!mine.length){s.append(btn('pad',(of(i,true).length?'':'새 종이, ')+name,()=>of(i,true).length?enter(i):open(i),img(art(i))));return s}
     const b=btn('',name+' 묶음',()=>enter(i));
     mine.slice(0,4).reverse().forEach((t,k,a)=>{const back=a.length-1-k,p=el('span',{className:'sheet'},img(t.thumb));p.style.setProperty('--r',(back?[0,3.2,-3.4,6][back]:tilt(t))+'deg');b.append(p)});
     s.append(b);html(s,PEG(mine[0]));return s}));
   if(innerWidth<innerHeight)document.querySelectorAll('.spot.rope').forEach(s=>{const y=(s.clientHeight-28-s.firstChild.offsetHeight)/2;s.style.backgroundPosition=`0 ${y}px`;s.lastChild.style.top=y+1+'px'})}
-function enter(i){$('#mix').hidden=true;room=i;tidy=false;$('#home').hidden=true;$('#room').hidden=$('#up').hidden=false;show();$('#wall').scrollTop=0}
+function enter(i){room=i;tidy=false;$('#home').hidden=true;$('#room').hidden=false;$('#up').setAttribute('aria-label','그림 여섯으로');show();$('#wall').scrollTop=0}
 function show(){const mine=of(room,false),gone=of(room,true),n=mine.length,wide=innerWidth>innerHeight,wall=$('#wall');
   $('#room').classList.toggle('tidy',tidy);wall.classList.toggle('many',n>(wide?6:4));
   wall.style.setProperty('--n',wide?(n<4?Math.max(n,1):n<7?3:4):n<2?1:2);wall.style.setProperty('--w',n<2?(wide?'min(600px,(100dvh - 302px - var(--top))*1.339)':'330px'):n<3&&wide?'min(470px,(100dvh - 302px - var(--top))*1.339)':n<7&&wide?'322px':'100%');
@@ -122,10 +122,7 @@ function move(t,b){if(moving)return;moving=true; // 두 번 눌러 옆 그림까
   requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transformOrigin='0 0';f.style.transform=`translate(${r.left-from.left}px,${r.top-from.top}px) scale(${r.width/from.width})`}));
   setTimeout(()=>{f.remove();to.style.opacity='';moving=false},440)}
 const list=()=>room<0?home():show();
-// 색 섞기 입구: 물감 자리가 단계(보여 주는 차례대로). 마친 단계만 색이 찬다
-{const d=shelf.all.done,C=[[1,'#3B8B4C'],[2,'#E8650F'],[3,'#F196B7'],[4,'#FCD202'],[5,'#0D5AC9'],[6,'#8A5230'],[8,'#F7C2A0'],[7,'#E82721']],P=[[19,45],[24,26],[40,14],[59,12],[78,16],[93,29],[97,47],[82,60]];
-$('#mix').innerHTML=`<svg viewBox="0 0 112 80"><path d="M56 3C88 3 109 20 109 41 109 62 90 76 72 75 60 74 62 62 53 60 43 58 40 68 28 66 12 63 3 53 3 40 3 18 26 3 56 3Z" fill="#FBFAF6" stroke="#26302D" stroke-width="3" stroke-linejoin="round"/><ellipse cx="55" cy="40" rx="9" ry="7" fill="#D9E3DE" stroke="#26302D" stroke-width="2.500"/>${P.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="8" fill="${d.includes(C[i][0])?C[i][1]:'#fff'}" stroke="#26302D" stroke-width="2.500"/>`).join('')}</svg>`;$('#mix').onclick=()=>location.href='mix.html'+location.search}
-$('#box').onclick=()=>{tidy=!tidy;show()};$('#up').onclick=home;
+$('#box').onclick=()=>{tidy=!tidy;show()};$('#up').onclick=()=>room<0?lobby(true):home();
 function pick(){loading++;endTour();finish();const t=item;item=null;
   if(t?.raw&&cells){if(blank(t.raw))drop(t);else t.thumb=thumb($('#c'),linePic)}
   $('#draw').hidden=true;$('#pick').hidden=false;if(of(cur,false).length+of(cur,true).length)enter(cur);else home();packAll()}
@@ -194,24 +191,30 @@ let inkAt=-1e4,brushed=false;const busy=()=>!tour&&(!!stroke||performance.now()-
 for(const t of['pointermove','pointerup','pointercancel'])desk.addEventListener(t,e=>{if(e.isTrusted&&(stroke||t!=='pointermove'))inkAt=performance.now()});
 for(const t of['pointerdown','click'])$('#tools').addEventListener(t,e=>{if(!e.isTrusted)return;if(t==='pointerdown')brushed=busy();if(t==='click'&&!e.detail||!brushed&&!busy())return;e.stopPropagation();e.preventDefault()},true);
 
-// 도구: 스티커처럼. 모두 진한 테를 두르고, 고른 것은 더 크고 흰 테와 진한 테를 한 겹 더 두른다
-const INK='#26302D',WHITE='#FFFFFF';
-function sticker(c,path,w,fill,on,big=1,small=big){const x=c.getContext('2d'),k=on?big:small;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);
-  x.setTransform(k,0,0,k,c.width/2,c.height/2);x.lineCap=x.lineJoin='round';
-  for(const[s,p]of on?[[INK,24],[WHITE,17],[INK,6],[fill,0]]:[[INK,6],[fill,0]]){x.strokeStyle=s;x.lineWidth=w+p/k;x.stroke(path)}}
-const BLOB=new Path2D('M-34-20 30-32-34 3 38-9-28 29 38 15'),
-  SWISH=new Path2D('M-2-15C9-8-9 8 2 15');
-// 지우개: 종이 띠를 두른 네모. 스포이드와 헷갈리지 않게 반대쪽으로 기울인다
-const RUB=new Path2D('M-19-24Q-19-33-10-33H10Q19-33 19-24V33H-19Z');
-function rubber(c,on){const x=c.getContext('2d'),k=on?1:.88;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.setTransform(k,0,0,k,c.width/2,c.height/2);x.rotate(-.3);x.lineJoin='round';x.lineCap='butt';
-  for(const[s,p]of on?[[INK,24],[WHITE,17],[INK,6]]:[[INK,6]]){x.strokeStyle=s;x.lineWidth=p/k;x.stroke(RUB)}
-  x.fillStyle='#F4F1EA';x.fill(RUB);x.fillStyle='#5C9FD0';x.fillRect(-19,-8,38,41);x.fillStyle=WHITE;x.fillRect(-19,6,38,12);
-  x.strokeStyle=INK;x.lineWidth=3;x.beginPath();x.moveTo(-19,-8);x.lineTo(19,-8);x.stroke()}
+// 도구는 그림(img/)이다. 물감과 붓털은 흑백 그림에 지금 색을 입힌다. 고른 것은 흰 테와 진한 테를 두른다
+const INK='#26302D',WHITE='#FFFFFF',RIM='#5B3218';
+const IMG={};for(const n of['dab','shine','dish','cup','rubber','dropper','brush','bristle'])(IMG[n]=new Image).onload=()=>state();for(const n in IMG)IMG[n].src=`img/${n}.png`;
+const got=(...l)=>l.every(n=>IMG[n].naturalWidth);
+const pads=[0,1,2].map(()=>mk(1,1).getContext('2d')),pad=(k,w,h)=>{const x=pads[k];x.canvas.width=w;x.canvas.height=h;return x}; // 칠할 때마다 다시 그리므로 밑그림 판은 돌려 쓴다
+function tint(i,hex){const w=i.naturalWidth,h=i.naturalHeight,x=pad(0,w,h);x.drawImage(i,0,0);x.globalCompositeOperation='multiply';x.fillStyle=hex;x.fillRect(0,0,w,h);x.globalCompositeOperation='destination-in';x.drawImage(i,0,0);return x.canvas}
+const clean=c=>{const x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.translate(c.width/2,c.height/2);return x};
+const disc=(x,r,f)=>{x.beginPath();x.arc(0,0,r,0,7);x.fillStyle=f;x.fill()},rim=(x,r)=>{disc(x,r+9,RIM);disc(x,r+5,WHITE)};
+const shade=(x,on)=>{x.shadowColor=on?'#4b3a2470':'transparent';x.shadowBlur=on?6:0;x.shadowOffsetX=on?2:0;x.shadowOffsetY=on?4:0};
+function dab(c,r,hex,on){const x=clean(c);if(on)rim(x,r);shade(x,!on);disc(x,r-2,hex);shade(x,false);if(got('dab','shine')){x.drawImage(tint(IMG.dab,hex),-r,-r,2*r,2*r);x.drawImage(IMG.shine,-r,-r,2*r,2*r)}}
+// 그림 i를 가운데에. 고르면 그림 모양을 따라 테를 두른다
+function tool(x,i,w,h,on){const put=()=>x.drawImage(i,-w/2,-h/2,w,h);if(!on){shade(x,true);put();shade(x,false);return}
+  for(const[p,c]of[[8,RIM],[5,WHITE]]){const t=pad(2,w+40,h+40);for(let a=0;a<6.28;a+=.3)t.drawImage(i,20+Math.cos(a)*p,20+Math.sin(a)*p,w,h);t.globalCompositeOperation='source-in';t.fillStyle=c;t.fillRect(0,0,w+40,h+40);x.drawImage(t.canvas,-w/2-20,-h/2-20)}put()}
+// 붓 셋과 점 붓: [너비, 높이]. 지우개는 고른 붓의 굵기로 지우므로, 그동안 나머지 붓은 흐리게 두고 테는 지우개에만 두른다
+const BRUSH_AT=[[78,96],[54,92],[34,84],[40,80]];
+function brushOn(c,n,fill,on){const x=clean(c),[w,h]=BRUSH_AT[n];if(!got('brush','bristle'))return;
+  const t=pad(1,80,234);t.drawImage(IMG.brush,0,-170);t.drawImage(tint(IMG.bristle,fill),0,-170);t.globalCompositeOperation='destination-in';t.beginPath();t.roundRect(0,0,80,254,16);t.fill();
+  const l=n===DOTS?-15:0;x.translate(l,-2);tool(x,t.canvas,w,h,on);x.translate(-l,2);if(n!==DOTS)return;
+  x.strokeStyle=RIM+'55';x.lineWidth=1.5;for(const[a,b,r]of[[10,-26,6],[25,-8,6.5],[11,8,5.5],[27,24,6],[10,34,5]]){x.beginPath();x.arc(a,b,r,0,7);x.fillStyle=fill;x.fill();x.stroke()}}
+const rubber=(c,on)=>{const x=clean(c);if(got('rubber'))tool(x,IMG.rubber,76,72,on)};
 // 스포이드: 유리관에 지금 붓의 색이 담겨 있다
-const GLASS=new Path2D('M-17 17 8-8'),BULB=new Path2D('M13-13 20-20'),COLLAR=new Path2D('M0-14 14 0');
-function dropper(c,on){const x=c.getContext('2d'),k=on?1:.88;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.setTransform(k,0,0,k,c.width/2,c.height/2);x.lineCap=x.lineJoin='round';
-  for(const[s,p]of on?[[INK,24],[WHITE,17],[INK,6]]:[[INK,6]])for(const[d,w]of[[GLASS,13],[BULB,20],[COLLAR,7]]){x.strokeStyle=s;x.lineWidth=w+p/k;x.stroke(d)}
-  for(const[d,w,f]of[[GLASS,13,'#F4F1EA'],[new Path2D('M-17 17-3 3'),9,COLORS[color][1]],[BULB,20,'#F0869F'],[COLLAR,7,'#C9D2D4']]){x.strokeStyle=f;x.lineWidth=w;x.stroke(d)}}
+function dropper(c,on){const x=clean(c);if(!got('dropper'))return;const t=pad(1,268,324),l=(w,...p)=>{t.lineWidth=w;t.beginPath();p.forEach(q=>t.lineTo(...q));t.stroke()};t.drawImage(IMG.dropper,0,0);t.globalCompositeOperation='source-atop';t.lineCap='round';
+  t.globalAlpha=.82;t.strokeStyle=COLORS[color][1];l(38,[50,262],[96,190]);l(20,[24,300],[50,262]);t.globalAlpha=.55;t.strokeStyle=WHITE;l(5,[46,250],[82,194]);tool(x,t.canvas,72,87,on)}
+const cup=c=>{const x=clean(c);if(got('cup'))tool(x,IMG.cup,92,108)};
 const shelfNow=shelf.all,mixing=shelfNow.open; // 색 섞기 3단계까지 마친 사람은 다섯 물감과 접시, 그 전에는 열두 색
 const paintButton=(i,box,w,h)=>{const b=document.createElement('button');b.dataset.c=i;b.setAttribute('aria-label',COLORS[i][0]);b.append(mk(w,h));b.onclick=()=>choose(i);$(box).append(b)};
 const TUBES=12,PLATE=17,MINE=[18,19,20],MIX={}; // COLORS에서 열두 색 다음 자리: 물감 다섯, 접시, 내 색 셋. MIX = 그 색의 섞은 양
@@ -240,23 +243,20 @@ function drip(x,y){if(matchMedia('(prefers-reduced-motion:reduce)').matches)retu
 document.querySelectorAll('.b').forEach(b=>b.onclick=()=>{brush=+b.dataset.b;sip=false;state()});
 $('#rub').onclick=()=>{erase=!erase;sip=false;state()};$('#sip').onclick=()=>{sip=!sip;erase=false;state()};$('#undo').onclick=()=>{if(back1())save();state()};
 $('#back').onclick=pick;$('#print').onclick=()=>print();
-const DAB=new Path2D('M-3-2 3 2'),SPECK=new Path2D('M-9-20v.1M9-12v.1M-10 2v.1M10 10v.1M-7 22v.1');
-const shine=(c,s)=>{const x=c.getContext('2d');x.strokeStyle='#ffffffb0';x.lineWidth=6*s;x.beginPath();x.arc(0,0,22*s,3.5,4.5);x.stroke()};
-function drawPlate(){const x=plate.getContext('2d'),wet=MIX[dip]&&blend(MIX[dip]);x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,280,268);x.translate(140,134);x.lineJoin=x.lineCap='round';
-  const o=(a,b,f,s,w)=>{x.beginPath();x.ellipse(0,0,a,b,0,0,7);x.fillStyle=f;x.fill();x.strokeStyle=s;x.lineWidth=w;x.stroke()};o(134,128,'#FBFAF6',INK,5);o(108,103,'#EFEDE4','#C9CBC0',3);
-  const p=new Path2D('M-26-22 30-26 34 18-22 26Z');
-  if(bowl){for(const[s,w]of!erase&&!sip&&color===PLATE?[[INK,98],[WHITE,90],[INK,78],[blend(bowl),71]]:[[INK,78],[blend(bowl),71]]){x.strokeStyle=x.fillStyle=s;x.lineWidth=w;x.stroke(p);x.fill(p)}
-    if(!held){x.strokeStyle='#ffffffb0';x.lineWidth=7;x.beginPath();x.arc(0,0,46,3.5,4.5);x.stroke()}}
+function drawPlate(){const x=clean(plate),wet=MIX[dip]&&blend(MIX[dip]),on=!erase&&!sip&&color===PLATE;if(got('dish')){shade(x,true);x.drawImage(IMG.dish,-128,-128,256,256);shade(x,false)}
+  x.lineJoin=x.lineCap='round';
+  if(bowl){const r=64;if(on)rim(x,r);x.beginPath();for(let a=0;a<=6.3;a+=.1){const q=r*(1+(on?0:.035*Math.sin(3*a+1)+.03*Math.sin(5*a)));x.lineTo(Math.cos(a)*q,Math.sin(a)*q)}x.fillStyle=blend(bowl);x.fill();
+    if(!held){x.strokeStyle='#ffffffa8';x.lineWidth=6;x.beginPath();x.arc(0,0,r-14,3.5,4.4);x.stroke()}}
   if(trail.length>1){x.globalAlpha=.45;x.strokeStyle=wet;x.lineWidth=22;x.beginPath();trail.forEach(([a,b])=>x.lineTo(a,b));x.stroke();x.globalAlpha=1}
   // 붓: 지금 문지르면 무슨 물감이 섞이는지 붓 끝이 알려 준다
-  const[a,b]=held||[52,44];x.save();x.translate(a,b);x.rotate(.66);x.scale(.62,.62);x.strokeStyle=INK;x.lineWidth=7;for(const[d,f]of[['M-9-66H9L6-150Q0-158-6-150Z','#C98B4B'],['M-14-86h28v26h-28z','#C9D2D4'],['M-14-60C-26-34-10-18 0 0 10-18 26-34 14-60Z',wet]]){const g=new Path2D(d);x.fillStyle=f;x.fill(g);x.stroke(g)}x.restore()}
-function cup(c){const x=c.getContext('2d');x.setTransform(1,0,0,1,68,62);x.clearRect(-68,-62,136,124);x.lineJoin=x.lineCap='round';x.strokeStyle=INK;x.lineWidth=5;x.fillStyle='#fff';const g=new Path2D('M-34-34H34L26 34Q25 40 18 40H-18Q-25 40-26 34Z');x.fill(g);
-  x.fillStyle='#BFE3F5';x.fill(new Path2D('M-31-12Q-16-20 0-12T31-12L26 34Q25 40 18 40H-18Q-25 40-26 34Z'));x.stroke(new Path2D('M-31-12Q-16-20 0-12T31-12'));x.stroke(g)}
-function state(){for(const b of document.querySelectorAll('[data-c]')){const i=+b.dataset.c,on=!erase&&!sip&&i===color,h=COLORS[i][1],m=i>=MINE[0];b.setAttribute('aria-pressed',on);
-    if(!mixing){sticker(b.firstChild,BLOB,30,h,on,.95,.84);continue}
-    b.style.visibility=h?'':'hidden';if(h){sticker(b.firstChild,DAB,m?52:74,h,on,m?.92:.95,m?.9:.88);shine(b.firstChild,m?.7:1)}}
+  if(wet&&got('brush','bristle')){x.translate(...held||[46,42]);x.rotate(.66);shade(x,true);x.drawImage(IMG.brush,-15,-141,30,142);shade(x,false);x.drawImage(tint(IMG.bristle,wet),-15,-141,30,142)}}
+function state(){const free=!erase&&!sip; // 고른 도구 표시는 붓, 지우개, 스포이드 가운데 하나에만
+  for(const b of document.querySelectorAll('[data-c]')){const i=+b.dataset.c,on=free&&i===color,h=COLORS[i][1],m=i>=MINE[0];b.setAttribute('aria-pressed',on);b.style.visibility=h?'':'hidden';if(h)dab(b.firstChild,m?on?30:29:on?46:43,h,on)}
   if(mixing){cup($('#wash canvas'));$('#wash').style.opacity=bowl?1:.42;drawPlate()}
-  const four=shelfNow.dots&&!right();document.querySelectorAll('.b').forEach(b=>{const n=+b.dataset.b,on=n===brush;b.setAttribute('aria-pressed',on);sticker(b.firstChild,n===DOTS?SPECK:SWISH,n===DOTS?13:SIZE[n]*2*(four?.82:1),erase?WHITE:COLORS[color][1],on,four?.86:1)});
+  for(const b of document.querySelectorAll('.b')){const n=+b.dataset.b,on=free&&n===brush;b.setAttribute('aria-pressed',on);b.style.opacity=erase&&n!==brush?.4:1;brushOn(b.firstChild,n,erase?WHITE:COLORS[color][1],on)}
   $('#rub').setAttribute('aria-pressed',erase);rubber($('#rub canvas'),erase);$('#sip').setAttribute('aria-pressed',sip);dropper($('#sip canvas'),sip);$('#undo').style.opacity=undo.length?1:.42}
-let ready=false;state();begin().catch(oops).then(()=>{ready=true;list();packAll()});
+// 첫 화면: 연습하기는 mix.html, 작품 그리기는 그림 여섯. 그림 여섯에서 뒤로 누르면 다시 여기로
+const lobby=on=>{$('#first').hidden=!on;$('#pick').hidden=on;if(!on)home()};
+$('#to-practice').onclick=()=>location.href='mix.html'+location.search;$('#to-picture').onclick=()=>lobby(false);
+let ready=false;state();begin().catch(oops).then(()=>{ready=true;$('#pick').hidden||list();packAll()});
 addEventListener('resize',()=>$('#pick').hidden||list());
