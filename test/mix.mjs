@@ -20,7 +20,7 @@ let q=part('y'),ms=0;for(let t=0;t<9000;t+=16){q=rub(q,part('b'),99,16);const h=
 assert.deepEqual(rub(part('y'),part('b'),5,0),part('y'));console.log('ok 섞기 계산');
 
 // 일곱 단계를 이끌어 주는 동작만 따라 해도 끝까지 마침. 지나쳐도 되돌아오고, 더 눌러도 막히지 않음
-const store={};const L=(who='A')=>new Function('localStorage','me','oops',fs.readFileSync(new URL('../mix.js',import.meta.url),'utf8')+fs.readFileSync(new URL('../lesson.js',import.meta.url),'utf8')+';return{STEPS,play,after,shelf,opened,WHEEL}')({getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v}},who,e=>{throw e});
+const store={};const L=(who='A')=>new Function('localStorage','me','oops',fs.readFileSync(new URL('../mix.js',import.meta.url),'utf8')+fs.readFileSync(new URL('../lesson.js',import.meta.url),'utf8')+';return{STEPS,play,after,shelf,opened,WHEEL,course,wheel}')({getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v}},who,e=>{throw e});
 const follow=(g,n=400)=>{while(!g.done&&n-->0){const a=g.next();if(a.pick)g.pick(a.pick);else if(a.rub){g.rub(.5,1000);g.lift()}else if(a.press){g.press();g.lift()}else g.drop(a.drop)}return g.done};
 {const{STEPS,play,after,shelf,opened,WHEEL}=L();assert.equal(STEPS.length,7);let at=[0,0],n=0;
   while(at[0]<7){assert.equal(opened('palette'),at[0]>=3);assert.equal(opened('dots'),false);const t=STEPS[at[0]].tasks[at[1]];assert.ok(follow(play(t)),at+' 마침');
@@ -36,3 +36,21 @@ const follow=(g,n=400)=>{while(!g.done&&n-->0){const a=g.next();if(a.pick)g.pick
   // 방울을 놓다 나가도 이어서
   const t=b.STEPS[4].tasks[1],g=b.play(t);for(let i=0;i<7;i++){const a=g.next();a.pick?g.pick(a.pick):g.drop(a.drop)}b.shelf.write({filled:g.filled});const h=L('B').play(t,L('B').shelf.read().filled);assert.deepEqual(h.filled,g.filled);assert.ok(follow(h))}
 console.log('ok 진도와 내 색');
+
+// 진행: 가짜 화면과 빠른 시계로 처음부터 끝까지
+{const late=setTimeout(()=>{console.error('진행이 멈춤');process.exit(1)},9000);const X=L('C'),log=[];let last=null,ghost=0;const tick=()=>new Promise(r=>setImmediate(r));
+  const view={open(){},say(t,tap){assert.ok(t);last=[t,tap];log.push(t)},draw(){},hush(){},end(){last='끝'},async act(a,g){assert.ok(a);await tick();if(!g){ghost++;return}if(a.pick)g.pick(a.pick);else if(a.rub){g.rub(.5,1000);g.lift()}else if(a.press){g.press();g.lift()}else g.drop(a.drop)}};
+  const c=X.course(view,tick);c.resume();await tick();
+  const child=()=>{const{g}=c.state,a=g.next();if(a.pick)c.pick(a.pick);else if(a.rub){c.rub(.5,1000);c.lift()}else if(a.press)c.press();else c.drop(a.drop)};
+  // 시범 동안에는 아이 손이 안 먹고, 시범 뒤 접시는 처음 모습
+  c.pick('b');assert.equal(c.state.mine,false);c.tap();for(let i=0;!c.state.mine;i++){assert.ok(i<2000,'차례가 안 옴 '+JSON.stringify([c.state.at,last]));await tick()};assert.equal(c.state.g.q[1],1);assert.equal(last[0],X.STEPS[0].tasks[0].turn);
+  for(let i=0;i<60;i++)await tick();assert.ok(ghost>0,'가만히 있으면 앱 손가락');
+  // 지나치면 되돌아갈 길을 말해 줌
+  c.pick('b');for(let i=0;i<40;i++)c.rub(1,1000);c.lift();assert.equal(last[0],X.STEPS[0].tasks[0].over);
+  // 시범 다시 보기와 건너뛰기
+  c.again();await tick();c.skip();for(let i=0;!c.state.mine;i++){assert.ok(i<2000,'차례가 안 옴 '+JSON.stringify([c.state.at,last]));await tick()};assert.equal(c.state.g.q[1],1);
+  let n=0;while(last!=='끝'&&n++<20000){if(c.state.mine)child();else if(last[1])c.tap();await tick()}
+  assert.equal(last,'끝');assert.equal(X.shelf.read().step,7);assert.deepEqual(X.wheel(7,0),Object.fromEntries(X.WHEEL.map((r,i)=>[i,r]).filter(([i])=>i%4||0)));
+  // 나갔다 오면 하던 과제에서
+  const D=L('D');D.after(0,0);const d=D.course({...view},tick);d.resume();await tick();assert.deepEqual(d.state.at,[0,1]);d.stop();c.stop()}
+console.log('ok 시범과 따라 하기');process.exit(0);
