@@ -32,8 +32,8 @@ const STEPS=[null,
 
 // 자리: 어느 단계에서나 같다. 노랑 12시, 빨강 4시, 파랑 8시, 하양 2시, 목표 6시, 섞는 접시는 한가운데
 const CX=400,CY=372,at=(i,r=262)=>[CX+Math.sin(i*Math.PI/6)*r,CY-Math.cos(i*Math.PI/6)*r],SPOT={y:at(0),r:at(4),b:at(8),w:at(2)},PR=66,WR=150;
-// 선생님 손: 소매는 지금 선생님의 옷 색이고, 선생님이 있는 왼쪽 아래에서 들어온다
-const hand=()=>{const[coat,cuff]=STEPS[step].who==='S'?['#3A3D44','#fff']:['#8C3B4A','#A9505F'];return`<g transform="scale(-.9 .9) rotate(-52)"><path d="M-24 190L-70 1100H150L88 180Z" fill="${coat}" ${line(4.5)}/><path d="M-15 8V96C-24 92-46 88-56 100-64 110-56 122-44 134L-18 166Q-8 178 10 178H42Q66 178 72 152L78 112Q80 92 62 90 58 78 44 82 38 70 15 76V8Q14-8 0-8T-15 8Z" fill="#FFE9CF" ${line(4.5)}/><path d="M15 76V104M44 84V106M-9 4Q0-4 9 4" fill="none" ${line(3.5)}/><path d="M-34 160Q28 138 92 148L98 198Q28 190-34 212Z" fill="${cuff}" ${line(4.5)}/></g>`};
+// 선생님 손: 소매는 지금 선생님의 옷 색이고, 선생님이 있는 왼쪽 아래에서 들어온다. 팔은 늘 어깨(-160,800)에서 뻗는다
+const hand=(x,y)=>{const turn=y>650?65:Math.atan2(x+160,800-y)*57.3;const[coat,cuff]=STEPS[step].who==='S'?['#3A3D44','#fff']:['#8C3B4A','#A9505F'];return`<g transform="scale(-.9 .9) rotate(${-turn})"><path d="M-24 190L-70 1100H150L88 180Z" fill="${coat}" ${line(4.5)}/><path d="M-15 8V96C-24 92-46 88-56 100-64 110-56 122-44 134L-18 166Q-8 178 10 178H42Q66 178 72 152L78 112Q80 92 62 90 58 78 44 82 38 70 15 76V8Q14-8 0-8T-15 8Z" fill="#FFE9CF" ${line(4.5)}/><path d="M15 76V104M44 84V106M-9 4Q0-4 9 4" fill="none" ${line(3.5)}/><path d="M-34 160Q28 138 92 148L98 198Q28 190-34 212Z" fill="${cuff}" ${line(4.5)}/></g>`};
 // 도움 고리: 막혔을 때 문지르는 길을 따라 돈다
 const ring=()=>'<circle r="34" fill="none" stroke="#FFB020" stroke-width="20" opacity=".35"/><circle r="34" fill="none" stroke="#FFB020" stroke-width="9"/>';
 let step=0,act=0,run=0,goal=null,p=null,held=null,trail=[],busy=false,filled={},drops=[],recipe=[],put=null,lastTouch=0,settle=()=>{};
@@ -95,8 +95,8 @@ function stamp(x,y){const X=x-215,Y=y-250;if(Math.hypot(X,Y)>FR+30)return false;
 
 // 손: 시범은 실제 물감으로 한다
 async function glide(pts,ms,f,art=hand){const t0=now();for(;;){const t=Math.min(1,(now()-t0)/ms),e=ms<200?t:t<.5?2*t*t:1-2*(1-t)*(1-t),u=e*(pts.length-1),i=Math.min(pts.length-2,u|0),x=pts[i][0]+(pts[i+1][0]-pts[i][0])*(u-i),y=pts[i][1]+(pts[i+1][1]-pts[i][1])*(u-i);
-  gHand.innerHTML=art();gHand.setAttribute('transform',`translate(${x} ${y})`);f?.(x,y);hx=x;hy=y;if(t===1)return;await frame()}}
-let hx=120,hy=800;const poke=async()=>{gHand.firstChild.style.transition='.12s';await wait(90);await glide([[hx,hy],[hx,hy-10],[hx,hy]],240)};
+  gHand.innerHTML=art(x,y);gHand.setAttribute('transform',`translate(${x} ${y})`);f?.(x,y);hx=x;hy=y;if(t===1)return;await frame()}}
+let hx=120,hy=800;const poke=async()=>{await wait(90);await glide([[hx,hy],[hx,hy-10],[hx,hy]],240)};
 const off=()=>{gHand.innerHTML='';hx=120;hy=800};
 const loops=(n,r=70)=>Array.from({length:n*12+1},(_,i)=>[CX+Math.cos(i*.524)*r*(1+.25*Math.sin(i*.37)),CY+Math.sin(i*.524)*r]);
 async function showPick(c,real=true){look(paintSpot(c));await glide([[hx,hy],SPOT[c]],700);await poke();if(real)grab(c)}
