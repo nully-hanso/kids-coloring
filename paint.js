@@ -68,7 +68,7 @@ addEventListener('pageshow',e=>{if(e.persisted&&person()!==me)location.reload()}
 
 // i번 그림의 새 종이, 또는 칠하던 그림 t
 async function open(i,t=null){
-  const n=++loading,raw=t?.raw;cur=i;item=t;cells=null;undo=[];stroke=null;maskId=0;
+  const n=++loading,raw=t?.raw;cur=i;item=t;cells=null;undo=[];stroke=null;maskId=0;forget();
   $('#pick').hidden=true;$('#draw').hidden=false;$('#line').src=$('#sheetprint img').src=`art/l${i+1}.png`;
   paint.clearRect(0,0,W,H);fit();state();
   try{
@@ -102,26 +102,39 @@ const at=e=>{const r=desk.getBoundingClientRect();return[(e.clientX-r.left-view.
 const two=()=>{const[a,b]=[...fingers.values()],r=desk.getBoundingClientRect();return{d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2-r.left,y:(a.y+b.y)/2-r.top}};
 function back1(){const u=undo.pop();if(u)paint.putImageData(u,0,0);return u}
 // 펜슬: 누르는 힘으로 굵기가 0.4~1.6배. 힘을 모르는 펜은 늘 0이나 0.5만 주므로 고른 굵기 그대로
-const PEN_REST=5000; // 펜슬이 떠나고 5초가 지나면 손가락 하나로도 다시 칠한다
-let penAt=-PEN_REST,palmAt=-PEN_REST,force=false;
+// 손바닥 가리기: 펜슬이 닿아 있을 때 내려온 손과 넓게 닿은 손은 칠하지 않는다. 좁게 닿아 칠해 버린 손바닥은 펜슬이 닿으면 되돌린다
+const PALM=80,SOON=500,STALE=1000; // 닿은 폭(pt), 손바닥 뒤에 펜슬이 곧 닿는 사이(ms), up이 안 온 손가락을 잊는 때(ms)
+let penSeen=false,palmAt=-SOON,force=false;
+const palm=e=>penSeen&&Math.max(e.width,e.height)>PALM; // 펜슬을 안 쓰는 집에서는 넓은 손가락도 칠한다
 const width=e=>{const p=e.pressure,w=SIZE[brush]/base/view.s;if(e.pointerType!=='pen')return w;if(p&&p!==.5)force=true;
   return p||!force?w*(p?.4+1.2*p:1):stroke?.w||w*.4};
 function start(e){const[x,y]=at(e);if(!cells||x<0||y<0||x>=W||y>=H)return;
   // shortcut: 되돌리기는 그림 전체를 12번까지 보관(한 장 약 4MB), 더 필요하면 칠한 부분만 보관
   undo.push(paint.getImageData(0,0,W,H));if(undo.length>12)undo.shift();
-  setMask(cells[(y|0)*W+(x|0)]);const w=width(e);stroke={id:e.pointerId,pen:e.pointerType==='pen',x,y,w};line(x,y,x,y,w);state()}
+  setMask(cells[(y|0)*W+(x|0)]);const w=width(e);stroke={id:e.pointerId,pen:e.pointerType==='pen',t:e.timeStamp,x,y,w};line(x,y,x,y,w);state()}
+const forget=()=>{fingers.clear();pinch=null};
 desk.onpointerdown=e=>{if(e.button)return;try{desk.setPointerCapture(e.pointerId)}catch{}
-  if(e.pointerType==='pen'){ // 손바닥이 먼저 낸 자국은 지운다. iPad가 손바닥을 스스로 거둔(cancel) 바로 뒤도 같다
-    if(stroke)back1();else if(e.timeStamp-palmAt<500&&back1())save();palmAt=-PEN_REST;stroke=pinch=null;penAt=e.timeStamp;return start(e)}
-  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(stroke?.pen)return;
+  const now=e.timeStamp;
+  if(e.pointerType==='pen'){
+    if(stroke?.pen)finish();else if(stroke)back1();else if(now-palmAt<SOON&&back1())save();
+    palmAt=-SOON;stroke=null;penSeen=true;forget();return start(e)}
+  if(stroke?.pen||palm(e))return;
+  for(const[id,f]of fingers)if(now-f.t>STALE)fingers.delete(id);
+  if(!fingers.size){pinch=null;finish()}
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY,t:now});
   if(fingers.size===2){if(stroke){back1();stroke=null}const t=two();pinch={...t,v:{...view}};return}
-  if(fingers.size>2||pinch||e.timeStamp-penAt<PEN_REST)return;start(e)};
-desk.onpointermove=e=>{if(e.pointerType==='pen')penAt=e.timeStamp;else if(!fingers.has(e.pointerId))return;else fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(fingers.size>2||pinch)return;start(e)};
+desk.onpointermove=e=>{if(e.pointerType!=='pen'){if(!fingers.has(e.pointerId))return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY,t:e.timeStamp})}
   if(pinch){if(fingers.size<2)return;const t=two(),s=Math.min(5,Math.max(1,pinch.v.s*t.d/pinch.d)),k=s/pinch.v.s;view={s,x:t.x-(pinch.x-pinch.v.x)*k,y:t.y-(pinch.y-pinch.v.y)*k};apply();return}
   if(stroke?.id!==e.pointerId)return;
+  if(palm(e)&&e.timeStamp-stroke.t<SOON){back1();stroke=null;fingers.delete(e.pointerId);return state()} // 닿자마자 넓어진 손바닥
   for(const p of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e]){const[x,y]=at(p),w=width(p);line(stroke.x,stroke.y,x,y,w);Object.assign(stroke,{x,y,w})}};
-desk.onpointerup=desk.onpointercancel=e=>{if(e.pointerType==='pen')penAt=e.timeStamp;fingers.delete(e.pointerId);if(!fingers.size)pinch=null;
-  if(stroke?.id===e.pointerId){if(e.type==='pointercancel'&&!stroke.pen)palmAt=e.timeStamp;finish()}state()};
+desk.onpointerup=desk.onpointercancel=e=>{fingers.delete(e.pointerId);if(!fingers.size)pinch=null;
+  if(stroke?.id===e.pointerId){const cancel=e.type==='pointercancel';
+    if(!stroke.pen&&cancel&&penSeen&&e.timeStamp-stroke.t<SOON){back1();stroke=null} // iPad가 스스로 거둔 손바닥
+    else{if(!stroke.pen)palmAt=cancel?e.timeStamp:stroke.t;finish()}}state()};
+// up이 어디론가 사라져도, 화면에 닿은 손이 하나도 없으면 남은 기록을 비운다
+for(const t of['touchend','touchcancel'])document.addEventListener(t,e=>{if(!e.touches.length){forget();finish()}});
 
 // 도구: 스티커처럼. 모두 진한 테를 두르고, 고른 것은 더 크고 흰 테와 진한 테를 한 겹 더 두른다
 const INK='#26302D',WHITE='#FFFFFF';

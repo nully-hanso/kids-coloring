@@ -23,7 +23,7 @@ async function session(part){
     const until=async s=>{for(let i=0;i<100;i++){try{if(await js(s))return}catch{}await wait(50)}await shot('멈춘곳').catch(()=>{});throw new Error('기다려도 안 됨: '+s+' '+errors)};
     const size=(width,height)=>cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:2,mobile:true});
     const touch=(type,...p)=>cdp('Input.dispatchTouchEvent',{type,touchPoints:p.map(([x,y],id)=>({x,y,id}))});
-    const pen=(type,[x,y],force)=>cdp('Input.dispatchMouseEvent',{type:'mouse'+type,x,y,force,pointerType:'pen',button:'left',buttons:type==='Released'?0:1,clickCount:1});
+    const pen=(type,[x,y],force)=>cdp('Input.dispatchMouseEvent',type==='Hover'?{type:'mouseMoved',x,y,pointerType:'pen'}:{type:'mouse'+type,x,y,force,pointerType:'pen',button:'left',buttons:type==='Released'?0:1,clickCount:1});
     const go=async(url=URL0)=>{await cdp('Page.navigate',{url:'about:blank'});await until(`location.href==='about:blank'`);await cdp('Page.navigate',{url});await until(`document.readyState==='complete'&&typeof items==='object'&&ready`)};
     const tap=async s=>{const[x,y]=await js(`(()=>{const e=document.querySelector(${JSON.stringify(s)});if(e.closest('#pick'))e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()`);await touch('touchStart',[x,y]);await touch('touchEnd')};
     const opened=i=>until(`cur===${i-1}&&cells&&!$('#draw').hidden`);
@@ -75,7 +75,7 @@ const parts={
     for(let i=1;i<=5;i++)await touch('touchMove',[cx-50-i*20,cy],[cx+50+i*20,cy]);await touch('touchEnd');
     assert.ok(await js('view.s>2'),'확대');assert.equal((await ink()).h,one.h,'확대할 때는 안 칠해짐');
   },
-  async '붓과 펜슬'({js,touch,pen,tap,openPic,spot,ink,thick}){
+  async '붓과 펜슬'({js,until,touch,pen,tap,openPic,spot,ink,thick}){
     await openPic(3);const A=await spot(.05,.05),B=await spot(.12,.05); // 하늘
     const near=(a,b,what)=>assert.ok(Math.abs(a-b)<=1.6,`${what}: ${a.toFixed(1)}pt (바라는 값 ${b})`);
     const undo=async()=>{await tap('#undo');assert.equal((await ink()).n,0,'되돌리면 빈 종이')};
@@ -86,16 +86,31 @@ const parts={
     for(const p of [0,.5]){await draw(p);near(await thick(),28,'힘을 모르는 펜 '+p);await undo()}
     const w=[];for(const p of [.1,.4,1]){await draw(p);w.push(await thick());await undo()}
     assert.ok(w[0]<w[1]-5&&w[1]<w[2]-5,'세게 누르면 굵어짐 '+w);
-    // 펜슬 뒤 5초 안: 손 하나는 안 칠하고 손가락 둘은 확대
-    await touch('touchStart',A);await touch('touchMove',B);await touch('touchEnd');assert.equal((await ink()).n,0,'펜슬을 쓰는 동안 손은 안 칠함');
+    // 펜슬을 떼면 손가락으로 바로 칠해지고, 두 손가락은 확대
+    const finger=async what=>{await touch('touchStart',A);await touch('touchMove',B);await touch('touchEnd');assert.ok((await ink()).n>0,what);await undo()};
+    await draw(.4);await undo();await finger('펜슬 뒤 바로 손가락');
     const[cx,cy]=await spot(.5,.5);await touch('touchStart',[cx-50,cy]);await touch('touchStart',[cx-50,cy],[cx+50,cy]);await touch('touchMove',[cx-90,cy],[cx+90,cy]);await touch('touchEnd');
-    assert.ok(await js('view.s>1.5'),'펜슬을 쓰는 동안에도 확대');await js('fit()');
-    // 손바닥이 먼저: 5초가 지난 뒤 손이 칠하던 것은 펜슬이 닿는 순간 사라짐. 손바닥이 cancel로 끝난 바로 뒤도 같음
-    const ev=(t,type,id,x,extra='')=>js(`desk.dispatchEvent(new PointerEvent('pointer${t}',{pointerType:'${type}',pointerId:${id},clientX:${A[0]+x},clientY:${A[1]},pressure:.4,bubbles:true${extra}}))`);
-    for(const cancel of [false,true]){await js('penAt=-PEN_REST');await ev('down','touch',21,0);await ev('move','touch',21,60);assert.ok((await ink()).n>0,'5초 뒤에는 손으로 칠해짐');
-      if(cancel)await ev('cancel','touch',21,60);await ev('down','pen',22,200);await ev('up','pen',22,200);if(!cancel){await ev('move','touch',21,90);await ev('up','touch',21,90)}
-      assert.ok(await js(`(()=>{const d=paint.getImageData(0,0,W,H).data;let n=0,left=0;for(let i=0;i<W*H;i++)if(d[i*4+3]){n++;if(i%W<150)left++}return n>0&&left===0})()`),'손바닥 자국은 없고 펜슬만 남음');await undo()}
-  },
+    assert.ok(await js('view.s>1.5'),'펜슬을 쓴 바로 뒤에도 확대');assert.equal((await ink()).n,0);await js('fit()');
+    await draw(.4);await undo();for(let i=0;i<5;i++){await pen('Hover',B,0);await wait(20)}await finger('펜슬을 띄운 채 손가락');
+    const ev=(t,type,id,x,o={})=>js(`desk.dispatchEvent(new PointerEvent('pointer${t}',{pointerType:'${type}',pointerId:${id},clientX:${A[0]}+${x},clientY:${A[1]},pressure:.4,bubbles:true,...${JSON.stringify(o)}}))`);
+    const none=async what=>assert.equal((await ink()).n,0,what),palm={width:120,height:90};
+    // 펜슬이 닿아 있는 동안 내려온 손은 펜슬을 뗀 뒤에 움직여도 안 칠함. up이 안 와도 다음 손가락은 칠함
+    await ev('down','pen',22,200);await ev('down','touch',31,0);await ev('move','touch',31,30);await ev('up','pen',22,200);await undo();await ev('move','touch',31,60);await none('펜슬과 함께 내려온 손');
+    await finger('up이 안 온 손바닥 뒤 손가락');
+    // 넓은 손바닥은 펜슬이 떨어져 있어도 안 칠하고, 손가락과 짝지어 확대되지도 않음. 닿은 뒤에 넓어져도 같음
+    await ev('down','touch',32,0,palm);await ev('move','touch',32,60,palm);await none('넓은 손바닥');await finger('손바닥을 댄 채 손가락');await ev('up','touch',32,60,palm);
+    await ev('down','touch',33,0);await ev('move','touch',33,30,palm);await none('넓어진 손바닥');await finger('넓어진 손바닥 뒤 손가락');
+    await ev('down','touch',34,0);await ev('cancel','touch',34,0);await none('iPad가 거둔 손바닥');
+    // 손가락처럼 좁은 손이 up 없이 남아도 1초 뒤에는 안 막음
+    await ev('down','touch',35,0);await wait(1100);await touch('touchStart',A);await touch('touchMove',B);await touch('touchEnd');assert.equal(await js('view.s'),1);assert.ok((await ink()).n>0,'남은 손가락 기록');await tap('#undo');await tap('#undo');await none();
+    // 손을 댄 채 나갔다가 다시 들어와도 안 막음
+    await ev('down','touch',36,0);await js('pick()');await tap('#pads button:nth-child(3)');await until('cells&&item===null');await finger('손을 댄 채 나갔다 온 뒤');await tap('.b[data-b="0"]');
+    // 손바닥이 먼저: 칠하던 자국은 펜슬이 닿는 순간 사라짐. 손바닥이 막 떨어졌거나 cancel로 끝난 바로 뒤도 같음. 펜슬을 처음 쓸 때도 같음
+    for(const seen of [true,false])for(const end of ['','up','cancel']){await js(`penSeen=${seen}`);await ev('down','touch',21,0);await ev('move','touch',21,60);assert.ok((await ink()).n>0);
+      if(end)await ev(end,'touch',21,60);await ev('down','pen',22,200);await ev('up','pen',22,200);if(!end){await ev('move','touch',21,90);await ev('up','touch',21,90)}
+      assert.ok(await js(`(()=>{const d=paint.getImageData(0,0,W,H).data;let n=0,left=0;for(let i=0;i<W*H;i++)if(d[i*4+3]){n++;if(i%W<150)left++}return n>0&&left===0})()`),'손바닥 자국은 없고 펜슬만 남음 '+end);await undo()}
+    // 손가락으로 오래 칠한 것은 바로 뒤에 펜슬이 닿아도 남음
+    await ev('down','touch',23,0);await wait(600);await ev('move','touch',23,60);await ev('up','touch',23,60);const kept=(await ink()).n;await ev('down','pen',22,200);await ev('up','pen',22,200);assert.ok((await ink()).n>kept,'손가락 그림이 남음')},
   async 갤러리({cdp,js,shot,until,touch,go,tap,openPic,openMine,back,rested,spot,rub,ink,person}){
     const count=()=>js(`document.querySelectorAll('#wall .sheet').length`);
     // 여섯 장: 손을 떼자마자 나가도, 문지르는 중에 문을 눌러 나가도 남는지
