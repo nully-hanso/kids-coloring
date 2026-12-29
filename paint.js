@@ -2,23 +2,28 @@ const W=1200,H=896,$=s=>document.querySelector(s);
 const PICS=['1-기덕쿵-호랑이','2-이순신-장군','3-체스','4-타지마할','5-기차','6-요리'];
 const NAMES=['기덕쿵 호랑이','이순신 장군','체스','타지마할','기차','요리'];
 const COLORS=[['빨강','#E0352B'],['주황','#FF7F11'],['노랑','#FFD000'],['연두','#8FCB2E'],['초록','#1F8A4C'],['하늘','#5BBCEB'],['파랑','#1F5FC4'],['보라','#8B3FB0'],['분홍','#F5779F'],['살구','#FFC79A'],['갈색','#8A5230'],['검정','#2E2E33']];
-const SIZE=[28,12,5]; // 화면 pt
+const SIZE=[28,12,5,30],DOTS=3; // 화면 pt. 넷째(DOTS)는 점 붓이 점을 흩는 폭
 const mk=(w=W,h=H)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const paint=$('#c').getContext('2d'),tmp=mk().getContext('2d'),mask=mk().getContext('2d');
 let cur=0,color=1,brush=1,erase=false,cells=null,maskId=0,undo=[],stroke=null,view={s:1,x:0,y:0},base=1,loading=0,linePic=null;
 
 // 크레용 결: 같은 자리는 늘 같은 결이라 여러 번 문질러도 얼룩지지 않는다
-const pats=COLORS.map(([,hex])=>{
+const pat=hex=>{
   const c=mk(256,256),x=c.getContext('2d'),d=x.createImageData(256,256),rgb=[1,3,5].map(i=>parseInt(hex.substr(i,2),16));
   let r=7;const rnd=()=>(r=r*16807%2147483647)/2147483647;
   const g=Array.from({length:256*256},rnd);
   for(let y=0;y<256;y++)for(let i=0;i<256;i++){
     const n=(g[y*256+i]+g[y*256+(i+1)%256]+g[((y+1)%256)*256+i]+g[((y+1)%256)*256+(i+2)%256])/4;
     const t=Math.max(0,n-.5)*.22,k=(y*256+i)*4;for(let j=0;j<3;j++)d.data[k+j]=rgb[j]+(255-rgb[j])*t;d.data[k+3]=255}
-  x.putImageData(d,0,0);return paint.createPattern(c,'repeat')});
+  x.putImageData(d,0,0);return paint.createPattern(c,'repeat')},pats=COLORS.map(([,hex])=>pat(hex));
+const setColor=(i,name,hex)=>{if(COLORS[i]?.[1]!==hex)pats[i]=pat(hex);COLORS[i]=[name,hex]}; // 열두 색 뒤에 섞은 색을 더하거나 바꾼다
 
 function setMask(id){if(id===maskId)return;maskId=id;const d=mask.createImageData(W,H),a=d.data;
   for(let i=0;i<cells.length;i++)if(cells[i]===id)a[i*4+3]=255;mask.putImageData(d,0,0)}
+// 점 붓: 지나간 자리에 점을 흩어 찍는다. 겹쳐 찍을수록 나중 색으로 쏠린다. w = 흩는 폭
+function dots(x0,y0,x1,y1,w){const d=w*.27,n=Math.ceil(Math.hypot(x1-x0,y1-y0)/w*7)||4;
+  for(let i=1;i<=n;i++){const a=Math.random()*6.3,r=Math.sqrt(Math.random())*(w-d)/2,x=x0+(x1-x0)*i/n+Math.cos(a)*r,y=y0+(y1-y0)*i/n+Math.sin(a)*r;line(x,y,x,y,d)}}
+const mark=(...a)=>brush===DOTS&&!erase?dots(...a):line(...a);
 function line(x0,y0,x1,y1,w,er=erase,c=color){
   const l=Math.max(0,Math.floor(Math.min(x0,x1)-w)),t=Math.max(0,Math.floor(Math.min(y0,y1)-w)),
     r=Math.min(W,Math.ceil(Math.max(x0,x1)+w)),b=Math.min(H,Math.ceil(Math.max(y0,y1)+w));if(r<=l||b<=t)return;
@@ -145,7 +150,7 @@ const width=e=>{const p=e.pressure,w=SIZE[brush]/base/view.s;if(e.pointerType!==
 function start(e){const[x,y]=at(e);if(!cells||x<0||y<0||x>=W||y>=H)return;
   // shortcut: 되돌리기는 그림 전체를 12번까지 보관(한 장 약 4MB), 더 필요하면 칠한 부분만 보관
   undo.push(paint.getImageData(0,0,W,H));if(undo.length>12)undo.shift();
-  setMask(cells[(y|0)*W+(x|0)]);const w=width(e);stroke={id:e.pointerId,pen:e.pointerType==='pen',t:e.timeStamp,x,y,w};line(x,y,x,y,w);state()}
+  setMask(cells[(y|0)*W+(x|0)]);const w=width(e);stroke={id:e.pointerId,pen:e.pointerType==='pen',t:e.timeStamp,x,y,w};mark(x,y,x,y,w);state()}
 const forget=()=>{fingers.clear();pinch=null};
 desk.onpointerdown=e=>{if(e.button)return;try{desk.setPointerCapture(e.pointerId)}catch{}
   const now=e.timeStamp;
@@ -162,7 +167,7 @@ desk.onpointermove=e=>{if(e.pointerType!=='pen'){if(!fingers.has(e.pointerId))re
   if(pinch){if(fingers.size<2)return;const t=two(),s=Math.min(5,Math.max(1,pinch.v.s*t.d/pinch.d)),k=s/pinch.v.s;view={s,x:t.x-(pinch.x-pinch.v.x)*k,y:t.y-(pinch.y-pinch.v.y)*k};apply();return}
   if(stroke?.id!==e.pointerId)return;
   if(palm(e)&&e.timeStamp-stroke.t<SOON){back1();stroke=null;fingers.delete(e.pointerId);return state()} // 닿자마자 넓어진 손바닥
-  for(const p of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e]){const[x,y]=at(p),w=width(p);line(stroke.x,stroke.y,x,y,w);Object.assign(stroke,{x,y,w})}};
+  for(const p of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e]){const[x,y]=at(p),w=width(p);mark(stroke.x,stroke.y,x,y,w);Object.assign(stroke,{x,y,w})}};
 desk.onpointerup=desk.onpointercancel=e=>{fingers.delete(e.pointerId);if(!fingers.size)pinch=null;
   if(stroke?.id===e.pointerId){const cancel=e.type==='pointercancel';
     if(!stroke.pen&&cancel&&penSeen&&e.timeStamp-stroke.t<SOON){back1();stroke=null} // iPad가 스스로 거둔 손바닥
