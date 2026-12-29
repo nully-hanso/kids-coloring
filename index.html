@@ -19,6 +19,7 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 /* 그림 고르기 */
 #pick{height:100%;--ink:#26302D;--side:164px}
 #pick header{position:fixed;z-index:3;left:16px;top:var(--tt-sys);display:flex;gap:4px}
+#mix{position:fixed;z-index:3;right:20px;top:calc(var(--tt-sys) - 4px);width:112px;height:80px;transition:transform var(--tt-press) var(--tt-ease)}#mix:active{transform:scale(.94)}#mix svg{width:100%;height:100%;display:block;overflow:visible}
 #up{position:fixed;z-index:3;left:16px;top:calc(var(--tt-sys) + 72px);width:68px;height:68px}
 .sheet{display:block;position:relative;aspect-ratio:1200/896;background:#fff;box-shadow:0 2px 10px rgba(40,60,54,.18)}
 .sheet>img,.pad img{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -76,6 +77,9 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 #colors canvas{width:68px;height:62px;object-fit:contain}#rub canvas{width:64px;height:58px}#colors canvas,#rub canvas{max-height:100%;display:block;margin:auto;object-fit:contain}
 .pair{display:flex}
 #brushes{gap:0}#tools #brushes button{width:46.6px}#brushes canvas{width:46px;height:58px;max-height:100%;object-fit:contain;display:block;margin:auto}
+#brushes:not(:has([hidden])) button{width:35px!important}#brushes:not(:has([hidden])) canvas{margin:auto -5.5px}
+#plate{width:140px;height:min(134px,calc((100dvh - 130px)/4.5));touch-action:none;object-fit:contain;display:block}
+#mine{gap:0}#tools #mine button{width:46.6px;height:min(54px,calc((100dvh - 130px)/10.5))}#mine canvas{width:46px;height:42px;display:block;margin:auto}
 #top{flex-wrap:wrap}
 #desk{position:relative;overflow:hidden;min-width:0;min-height:0;touch-action:none;margin:-12px -12px -12px 0}
 #paper{position:absolute;aspect-ratio:auto;transform-origin:0 0;touch-action:none}
@@ -89,6 +93,7 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
   #low{order:2;display:flex;flex-wrap:wrap;justify-content:space-around}
   #colors{order:-1;width:100%;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin-bottom:var(--tt-s2)}
   #colors button,#colors canvas{width:100%}#colors canvas{height:auto;max-width:62px}
+  .mixing{align-items:center;gap:6px 0}.mixing #colors{grid-template-columns:repeat(3,64px);width:auto;order:-3;margin:0}#plate{order:-2;width:116px;height:112px}#mine{order:-1;flex-direction:column}#tools #mine button{height:40px}
 }
 @media (orientation:landscape){#low{display:contents}}
 #sheetprint{display:none}
@@ -101,6 +106,7 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 </head><body>
 <main id="pick"><header data-tt-bar="stay"></header>
   <button id="up" hidden aria-label="그림 여섯으로"><svg class="i"><use href="/kids-hub/shared/icons.svg#i-back"/></svg></button>
+  <button id="mix" aria-label="색 섞기"></button>
   <div id="home"></div>
   <div id="room" hidden><div id="wall"></div><div id="shelf"><div id="kept"></div><button id="box" aria-label="바구니"></button></div></div></main>
 <main id="draw" hidden>
@@ -108,8 +114,8 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
     <div id="top" class="pair" data-tt-bar><button id="back" aria-label="그림 고르기"><svg class="i"><use href="/kids-hub/shared/icons.svg#i-back"/></svg></button>
       <button id="print" aria-label="빈 그림 인쇄"><svg class="i"><use href="/kids-hub/shared/icons.svg#i-print"/></svg></button></div>
     <div id="low">
-      <div id="colors"></div>
-      <div class="pair" id="brushes"><button class="b" data-b="0" aria-label="굵은 붓"><canvas width="92" height="116"></canvas></button><button class="b" data-b="1" aria-label="중간 붓"><canvas width="92" height="116"></canvas></button><button class="b" data-b="2" aria-label="가는 붓"><canvas width="92" height="116"></canvas></button></div>
+      <div id="colors"></div><canvas id="plate" width="280" height="268" role="img" aria-label="섞는 접시" hidden></canvas><div class="pair" id="mine" hidden></div>
+      <div class="pair" id="brushes"><button class="b" data-b="0" aria-label="굵은 붓"><canvas width="92" height="116"></canvas></button><button class="b" data-b="1" aria-label="중간 붓"><canvas width="92" height="116"></canvas></button><button class="b" data-b="2" aria-label="가는 붓"><canvas width="92" height="116"></canvas></button><button class="b" data-b="3" aria-label="점 붓" hidden><canvas width="92" height="116"></canvas></button></div>
       <div class="pair"><button id="rub" aria-label="지우개"><canvas width="128" height="116"></canvas></button>
       <button id="undo" aria-label="되돌리기"><svg class="i" viewBox="0 0 24 24"><path d="M8.5 4.5 4 9l4.5 4.5M4 9h10a5.5 5.5 0 0 1 0 11H9"/></svg></button></div>
     </div>
@@ -117,5 +123,5 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
   <div id="desk"><div id="paper" class="sheet"><canvas id="c" width="1200" height="896"></canvas><img id="line" alt=""></div></div>
 </main>
 <div id="sheetprint"><img alt=""></div>
-<script src="paint.js"></script><script src="music.js"></script>
+<script src="mix.js"></script><script src="paint.js"></script><script src="music.js"></script>
 </body></html>

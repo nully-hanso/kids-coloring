@@ -46,6 +46,20 @@ async function session(part){
   }finally{chrome.removeAllListeners('exit');chrome.kill();await wait(500);fs.rmSync(home,{recursive:true,force:true,maxRetries:5})}
 }
 
+// 색 섞기 화면을 손으로 하는 데 쓰는 것들
+function mixing({js,until,cdp,touch,tap}){
+    const lab=async()=>{await cdp('Page.navigate',{url:root+'/kids-coloring/mix.html?mock=1'});await until(`document.readyState==='complete'&&typeof picker==='function'&&!$('#pick').hidden&&$('#pick').children.length===7`)};
+    const at=(x,y)=>js(`(()=>{const p=new DOMPoint(${x},${y}).matrixTransform(st.getScreenCTM());return[p.x,p.y]})()`);
+    const poke=async(x,y)=>{await touch('touchStart',await at(x,y));await touch('touchEnd')},grab=async c=>poke(...await js(`SPOT.${c}`));
+    const see=()=>js(`location.pathname.endsWith('mix.html')?{here:true,step,act,mine,wait:!!pressed,kind:goal?.kind,held,next:mine&&goal?next():null,reached:!!(mine&&reached())}:{here:false}`);
+    // 가운데를 문지르기. until가 참이 되면 손을 뗌
+    const smear=async(stop,turns=40)=>{const c=[];for(let i=0;i<12;i++)c.push(await at(400+Math.cos(i*.524)*85,372+Math.sin(i*.524)*85));await touch('touchStart',c[0]);for(let i=1;i<turns*12;i++){await touch('touchMove',c[i%12]);await wait(12);if(await js(stop))break}await touch('touchEnd')};
+    const go2=async s=>{await tap(`#pick button:nth-child(${s})`);await until(`step===${s}&&!!goal`)};
+    // 이끌어 주는 대로 한 동작
+    const once=async()=>{const v=await see();if(!v.here)return v;if(v.wait)await tap('#words');else if(v.mine&&v.next){if(v.held!==v.next)await grab(v.next);else if(v.kind==='rub')await smear(`!mine||same(p,goal.to)||next()!==held`);else if(v.kind==='cell')await poke(400,372);else await poke(150+Math.random()*130,190+Math.random()*120)}else await wait(40);return v};
+    const drive=async stop=>{for(let i=0;i<900;i++){if(await js(stop).catch(()=>false))return;const v=await once();if(v.here&&!v.mine&&!v.wait&&v.act<2&&v.step<8&&await js(`act<STEPS[step].acts.findIndex(a=>a[0]==='lead')`))await tap('#skip')}throw new Error('색 섞기가 안 끝남 '+JSON.stringify(await see()))};
+    return{lab,at,grab,poke,smear,go2,drive}}
+
 const parts={
   async 화면({js,shot,size,go,enter,openPic,rub,back,tap,cdp,until}){
     // 문·멈춤·도구·종이가 서로 겹치지 않고, 칠하는 화면은 모두 화면 안에 있는지
@@ -171,6 +185,46 @@ const parts={
     await js(`localStorage.removeItem('tt.music');sessionStorage.setItem('yan.music','[0,92]')`);await go();await js(`{const f=fetch;window.fetch=u=>/yan-2/.test(u)?Promise.resolve(new Response('',{status:404})):f(u)}`);
     await openPic(2);await on();assert.equal(await js('MUSIC.state.at'),0);await until('MUSIC.state.at===2&&MUSIC.state.on');
     await js(`sessionStorage.removeItem('yan.music')`);await go();await js(`window.fetch=()=>Promise.reject(new Error('안 받아짐'))`);await openPic(3);await rub();await until('MUSIC.state.left===0');assert.ok((await ink()).n>0);
+  },
+  async '색 섞기'(t){const{js,shot,until,size,touch,pen,tap,go,openPic,openMine,back,rested,rub,ink,person}=t;
+    const HUES=()=>js(`[...document.querySelectorAll('[data-c]')].filter(b=>b.style.visibility!=='hidden').length`);
+    await person('A');await go();assert.equal(await HUES(),12,'처음에는 열두 색');assert.ok(await js(`$('#plate').hidden&&$('.b[data-b="3"]').hidden`));
+    await openPic(1);await rub();const old=await ink();await back();await rested();
+    const{lab,at,grab,poke,smear,go2,drive}=mixing(t);
+    await lab();await shot('섞기-고르기');await go2(1);
+    // 말은 눌러야 넘어가고, 시범 동안 아이 손은 안 먹고, 멈춤이 뜨면 시범도 멈춘다
+    await until('!!pressed');await wait(300);assert.equal(await js('act'),0);await tap('#words');await until(`act===1&&gHand.innerHTML`);await grab('b');await until(`held==='b'`);await until(`trail.length>3`);await shot('섞기-시범');
+    await tap('.tt-stop');await until(`document.querySelector('.tt-veil')`);await wait(100);const h1=await js(`gHand.getAttribute('transform')`);await wait(500);assert.equal(await js(`gHand.getAttribute('transform')`),h1,'멈추면 시범도 멈춤');
+    await tap('.tt-go');await until(`!document.querySelector('.tt-veil')&&gHand.getAttribute('transform')!==${JSON.stringify(h1)}`);
+    await wait(4000);await until('!!pressed');assert.ok(await js('same(p,goal.to)'),'시범이 초록에서 끝남');await tap('#words');await until('mine');assert.deepEqual(await js('[p.y,act,held]'),[1,2,null],'처음 모습에서 내 차례');await shot('섞기-내차례');
+    await grab('b');await smear('!mine');await until('!!pressed');await shot('섞기-칭찬');await tap('#words');
+    // 혼자: 파랑까지 지나쳐도 되돌아오는 길을 알려 줌. 가장 빠른 손으로도 초록을 건너뛰지 않음
+    await until('act===3&&mine');await grab('b');await js(`window.seen=0;{const o=drawWork;drawWork=()=>{if(same(p,goal.to))seen++;o()}}`);await smear('p.b>.999');assert.ok(await js('seen>10'),'빨라도 초록이 보임');
+    assert.ok(/노랑/.test(await js(`$('#words').textContent`)),'되돌아갈 길');assert.equal(await js('mine'),true);
+    // 하다가 나갔다 오면 그 장면부터
+    await tap('#out');assert.equal(await js(`$('#pick').hidden`),false);await lab();await go2(1);await until('act===3&&mine');await smear('false',1);assert.equal(await js('p.y'),1,'물감을 안 집으면 안 섞임');
+    // 펜슬로도 됨
+    {const[x,y]=await at(...await js('SPOT.b'));await pen('Pressed',[x,y],.3);await pen('Released',[x,y],0);assert.equal(await js('held'),'b');const c=[];for(let i=0;i<12;i++)c.push(await at(400+Math.cos(i*.524)*85,372+Math.sin(i*.524)*85));await pen('Pressed',c[0],.3);for(let i=1;i<200&&!await js('same(p,goal.to)');i++){await pen('Moved',c[i%12],.3);await wait(12)}await pen('Released',c[0],0);await until('!!pressed')}
+    await drive('step===2');await drive('step===3');assert.equal(await js('shelf.all.open'),false,'셋째를 마치기 전');
+    await drive(`location.pathname.endsWith('/kids-coloring/')&&typeof items==='object'&&ready`);
+    // 새 팔레트가 열리고, 열두 색으로 칠하던 그림이 그대로 있고, 섞은 색으로 이어 칠해짐
+    assert.equal(await js('mixing'),true);await openMine(1,1);assert.deepEqual(await ink(),old,'칠하던 그림이 그대로');assert.equal(await HUES(),5);
+    const plate=async(turns,stop='false')=>{const r=await js(`(()=>{const r=plate.getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2,r.height*.25]})()`),q=i=>[r[0]+Math.cos(i*.6)*r[2],r[1]+Math.sin(i*.6)*r[2]];await touch('touchStart',q(0));for(let i=1;i<turns*10;i++){await touch('touchMove',q(i));await wait(12);if(await js(stop))break}await touch('touchEnd')};
+    await tap('[aria-label="노랑"]');await plate(.2);await tap('[aria-label="파랑"]');await plate(30,'same(bowl,norm({y:1,b:1}))');const green=await js('COLORS[PLATE][1]');assert.equal(await js('color===PLATE'),true);
+    await rub(true,.8);const both=await ink();const dots=()=>js(`[...paint.getImageData(0,0,W,H).data].filter((v,i,d)=>d[(i&~3)+3])`),was=await dots();assert.ok(both.n>old.n);assert.ok(await js(`(()=>{const d=paint.getImageData(0,0,W,H).data,c=[1,3,5].map(i=>parseInt(COLORS[PLATE][1].substr(i,2),16));for(let i=0;i<d.length;i+=4)if(d[i+3]>250&&c.every((v,k)=>d[i+k]>=v-2&&d[i+k]<v+45))return true})()`),'초록이 칠해짐');
+    await shot('팔레트');for(const[w,h,n]of[[1133,670,'낮은'],[390,844,'휴대폰']]){await size(w,h);await wait(200);await shot('팔레트-'+n);
+      assert.deepEqual(await js(`[...document.querySelectorAll('#tools button,#plate,#paper')].filter(e=>e.getClientRects().length).map(e=>[e.getAttribute('aria-label')||e.id,e.getBoundingClientRect()]).filter(([,r])=>r.left<-1||r.top<-1||r.right>innerWidth+1||r.bottom>innerHeight+1).map(v=>v[0])`),[],'화면 안 '+n)}await size(1180,820);await wait(200);
+    await tap('#wash');assert.deepEqual(await js('[bowl,COLORS[18][1]]'),[null,green],'씻으면 내 색으로');await back();await rested();await go();assert.equal(await js('COLORS[18][1]'),green,'내 색이 남음');await openMine(1,1);const is=await dots();assert.equal(is.length,was.length);console.log('   다시 연 그림에서 가장 크게 달라진 색값',is.reduce((m,v,i)=>Math.max(m,was[i|3]>250?Math.abs(v-was[i]):0),0),'옅은 가장자리',is.reduce((m,v,i)=>Math.max(m,Math.abs(v-was[i])*was[i|3]/255),0).toFixed(1));assert.ok(is.every((v,i)=>Math.abs(v-was[i])*was[i|3]/255<=2),'다시 열어도 같은 그림');await back();
+    // 다른 사람은 열두 색, 처음부터
+    await person('B');await go();assert.equal(await HUES(),12);assert.deepEqual(await js('shelf.all.done'),[]);await person('A');
+  },
+  async '색 동그라미와 점'(t){const{js,shot,until,tap,go,openPic,rub,ink}=t,{lab,grab,poke,go2,drive}=mixing(t);await js(`shelf.put({done:[1,2,3],at:[4,0],open:true})`); // 앞 세 단계는 '색 섞기'에서
+    // 색 동그라미: 레시피에 없는 색, 넘치는 방울을 마구 눌러도 막히지 않음
+    await lab();await go2(4);await drive('act===2&&mine');await grab('b');for(let i=0;i<4;i++)await poke(400,372);assert.equal(await js('drops.filter(Boolean).length'),0);await grab('y');for(let i=0;i<4;i++)await poke(400,372);assert.equal(await js('drops.filter(Boolean).length'),1);assert.ok(/빨강/.test(await js(`$('#words').textContent`)));await shot('섞기-방울');
+    await drive('step===5');await drive('step===6');await shot('섞기-갈색');await drive('step===7&&mine');await shot('섞기-점');await drive(`!$('#pick').hidden&&$('#play').hidden`);assert.deepEqual(await js('shelf.all.done'),[1,2,3,4,5,6,7]);await shot('섞기-다함');
+    // 점 붓: 흩어진 점이고, 겹칠수록 나중 색으로 쏠림
+    await tap('#out');await until(`typeof items==='object'&&ready`);assert.equal(await js(`[...document.querySelectorAll('#mix circle')].filter(c=>c.getAttribute('fill')!=='#fff').length`),7);await shot('입구');await tap('#mix');await until(`typeof picker==='function'&&!$('#pick').hidden`);await tap('#out');await until(`typeof items==='object'&&ready`);await openPic(5);await tap('[data-b="3"]');await tap('[aria-label="노랑"]');await rub(true,.12);const d1=await ink();assert.ok(d1.n>200);assert.equal(d1.cells.length,1);
+    const reds=()=>js(`(()=>{const d=paint.getImageData(0,0,W,H).data;let r=0,n=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>200){n++;if(d[i+1]<120)r++}return r/n})()`);await tap('[aria-label="빨강"]');await rub(true,.12);const r1=await reds();for(let i=0;i<4;i++)await rub(true,.12);const r2=await reds();console.log('   점 붓 빨강',r1.toFixed(2),'→',r2.toFixed(2));assert.ok(r1>.1&&r1<.9&&r2>r1);await shot('점붓');
   },
   async '서른 장과 저장 실패'({cdp,js,until,go,enter,openPic,openMine,back,rested,rub,ink}){
     // 온통 칠한 그림 서른 장
