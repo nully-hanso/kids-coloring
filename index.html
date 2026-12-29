@@ -74,9 +74,9 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 #tools .pair>button:active,#colors button:active{transform:scale(.92)}
 #colors{display:grid;grid-template-columns:68px 68px;gap:4px}
 .pair{gap:4px}
-#colors canvas{width:68px;height:62px;object-fit:contain}#rub canvas{width:64px;height:58px}#colors canvas,#rub canvas{max-height:100%;display:block;margin:auto;object-fit:contain}
+#colors canvas{width:68px;height:62px;object-fit:contain}#colors canvas{max-height:100%;display:block;margin:auto;object-fit:contain}
 .pair{display:flex}
-#brushes{gap:0}#tools #brushes button{width:46.6px}#brushes canvas{width:46px;height:58px;max-height:100%;object-fit:contain;display:block;margin:auto}
+#brushes,#fix{gap:0}#tools #brushes button,#tools #fix button{width:46.6px}#brushes canvas,#fix canvas{width:46px;height:58px;max-height:100%;object-fit:contain;display:block;margin:auto}
 #brushes:not(:has([hidden])) button{width:35px!important}#brushes:not(:has([hidden])) canvas{margin:auto -5.5px}
 #plate{width:140px;height:min(134px,calc((100dvh - 130px)/4.5));touch-action:none;object-fit:contain;display:block}
 #mine{gap:0}#tools #mine button{width:46.6px;height:min(54px,calc((100dvh - 130px)/10.5))}#mine canvas{width:46px;height:42px;display:block;margin:auto}
@@ -116,7 +116,7 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
     <div id="low">
       <div id="colors"></div><canvas id="plate" width="280" height="268" role="img" aria-label="섞는 접시" hidden></canvas><div class="pair" id="mine" hidden></div>
       <div class="pair" id="brushes"><button class="b" data-b="0" aria-label="굵은 붓"><canvas width="92" height="116"></canvas></button><button class="b" data-b="1" aria-label="중간 붓"><canvas width="92" height="116"></canvas></button><button class="b" data-b="2" aria-label="가는 붓"><canvas width="92" height="116"></canvas></button><button class="b" data-b="3" aria-label="점 붓" hidden><canvas width="92" height="116"></canvas></button></div>
-      <div class="pair"><button id="rub" aria-label="지우개"><canvas width="128" height="116"></canvas></button>
+      <div class="pair" id="fix"><button id="rub" aria-label="지우개"><canvas width="92" height="116"></canvas></button><button id="sip" aria-label="스포이드"><canvas width="92" height="116"></canvas></button>
       <button id="undo" aria-label="되돌리기"><svg class="i" viewBox="0 0 24 24"><path d="M8.5 4.5 4 9l4.5 4.5M4 9h10a5.5 5.5 0 0 1 0 11H9"/></svg></button></div>
     </div>
   </div>

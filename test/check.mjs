@@ -230,6 +230,35 @@ const parts={
     // 다른 사람은 열두 색, 처음부터
     await person('B');await go();assert.equal(await HUES(),12);assert.deepEqual(await js('shelf.all.done'),[]);await person('A');
   },
+  // 스포이드: 칠한 색을 그대로 집는다. 자국도 되돌리기 기록도 안 남는다
+  async '스포이드'(t){const{js,shot,until,size,touch,pen,tap,go,openPic,spot,rub,ink}=t,{lab}=mixing(t),
+      sip=async(x,y,how='손')=>{await tap('#sip');assert.equal(await js('sip'),true);const p=await spot(x,y);if(how==='펜'){await pen('Pressed',p,.3);await pen('Released',p,0)}else{await touch('touchStart',p);await touch('touchEnd')}return js('sip?null:COLORS[color][1]')},
+      put=(hex,y,b=0)=>js(`(()=>{setColor(99,'시험','${hex}');color=99;brush=${b};erase=sip=false;for(let x=60;x<1100;x+=8){maskId=1;mask.fillStyle='#000';mask.fillRect(0,0,W,H);${b===3?`dots(x,${y},x+8,${y},60,3)`:`line(x,${y},x+8,${y},40)`}}maskId=0;delete COLORS[99];color=mixing?TUBES:0;state()})()`);
+    const near=()=>js(`(()=>{const d=paint.getImageData(0,0,W,H).data,y=.12*H|0;for(let k=0;k<500;k++)for(const x of[600+k,600-k])if([-6,0,6].every(q=>d[(y*W+x+q)*4+3]===255))return[(x+.5)/W,(y+.5)/H]})()`);
+    const OLD=['#E0352B','#FF7F11','#FFD000','#8FCB2E','#1F8A4C','#5BBCEB','#1F5FC4','#8B3FB0','#F5779F','#FFC79A','#8A5230','#2E2E33','#E2463B','#86CBEA','#48484D'];
+    // 열두 색만 쓰는 사람
+    await openPic(1);await tap('[aria-label="초록"]');await rub(true,.12);await tap('[aria-label="빨강"]');const was=await ink(),n=await js('undo.length');
+    assert.equal(await sip(.5,.6),null,'안 칠한 곳은 기다림');await tap('#sip');assert.equal(await js('sip'),false,'다시 누르면 그만');await tap('#sip');await tap('#rub');assert.deepEqual(await js('[sip,erase]'),[false,true]);
+    for(const how of['손','펜']){await tap('[aria-label="빨강"]');assert.equal(await sip(...await near(),how),'#1F8A4C');assert.equal(await js('color'),4,'있던 초록 단추')}
+    await tap('#sip');await shot('스포이드-열둘');await tap('#sip');assert.deepEqual(await ink(),was);assert.equal(await js('undo.length'),n);
+    await put('#E2463B',500);for(let i=0;i<2;i++)assert.equal(await sip(.5,500/896),'#E2463B','첫 판에서 칠한 빨강');
+    // 두 손가락 확대는 색을 집지 않고, 확대한 채로도 누른 자리의 색
+    await tap('#sip');const c=await spot(...await near()),a=[c[0]-40,c[1]],b=[c[0]+40,c[1]];await touch('touchStart',a);await touch('touchStart',a,b);for(let i=1;i<6;i++)await touch('touchMove',[a[0]-i*8,a[1]],[b[0]+i*8,b[1]]);await touch('touchEnd',[a[0]-40,a[1]]);await touch('touchEnd');assert.ok(await js('sip&&view.s>1.2'));await tap('#sip');
+    await tap('[aria-label="노랑"]');assert.equal(await sip(...await near()),'#1F8A4C','확대한 채로');
+    // 새 팔레트를 쓰는 사람: 옛 색, 섞은 색, 점, 색 경계
+    await js(`shelf.put({done:[1,2,3],at:[4,0],open:true,guided:true,dots:true})`);await go();await openPic(2);let got=[];
+    const MIXED=await js(`[{y:1,b:1},{r:1,y:1},{r:1,b:1,w:3},{r:1,y:1,w:8},{r:1.3,y:1,b:.4},{w:1,b:.02},{k:1,w:4}].map(q=>blend(norm(q)))`);
+    for(const h of[...OLD,...MIXED])for(const b of[0,3]){await js('paint.clearRect(0,0,W,H)');await put(h,300,b);const spots=await js(`(()=>{const d=paint.getImageData(0,0,W,H).data,r=[];for(let i=0;r.length<12&&i<4e5;i++){const x=80+Math.random()*1000|0,y=275+Math.random()*50|0;if(d[(y*W+x)*4+3]===255)r.push([x+.5,y+.5])}return r.map(p=>hueAt(...p))})()`);got.push(...spots.map(s=>s===h));assert.ok(spots.length===12&&spots.every(s=>s===h),h+' '+b+' '+spots)}
+    console.log('   스포이드',got.length+'번 모두 같은 색');
+    await js('paint.clearRect(0,0,W,H)');await put('#1F8A4C',300);await put('#FFD000',340);assert.deepEqual(await js('[hueAt(500.5,314.5),hueAt(500.5,326.5)]'),['#1F8A4C','#FFD000'],'경계의 두 쪽');
+    // 물감에 없는 색은 내 색 첫 자리로 밀려 들어가고, 칠하면 똑같은 색, 접시에서 다시 섞임. 물감 색이면 그 물감
+    await js(`for(const q of[{y:1,b:1},{r:1,y:1},{r:1,b:1}])push(norm(q));put()`);const three=await js('MINE.map(i=>COLORS[i][1])');await js('paint.clearRect(0,0,W,H)');await put('#5BBCEB',300);assert.equal(await sip(.5,300/896),'#5BBCEB');assert.deepEqual(await js('MINE.map(i=>COLORS[i][1])'),['#5BBCEB',three[0],three[1]]);assert.equal(await js('color'),18);
+    await js('paint.clearRect(0,0,W,H)');await rub(true,.12);assert.equal(await sip(...await near()),'#5BBCEB','집은 색으로 칠한 자리');assert.deepEqual(await js('MINE.map(i=>COLORS[i][1])'),['#5BBCEB',three[0],three[1]],'있는 색은 다시 넣지 않음');
+    await js('paint.clearRect(0,0,W,H)');await put(await js('TUBE.b'),300);await sip(.5,300/896);assert.equal(await js('color'),14,'파랑 물감');
+    await tap('[data-c="18"]');const mid=await js(`(()=>{const r=plate.getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()`);await touch('touchStart',mid);await touch('touchEnd');assert.equal(await js('COLORS[PLATE][1]'),'#5BBCEB');await tap('[aria-label="노랑"]');await touch('touchStart',mid);for(let i=1;i<20;i++){await touch('touchMove',[mid[0]+(i%2?14:-14),mid[1]]);await new Promise(r=>setTimeout(r,16))}await touch('touchEnd');assert.ok(await js(`bowl.y>find('#5BBCEB').y+.02&&!bowl.hex`),'다시 섞임');
+    await go();assert.equal(await js('COLORS[18][1]'),'#5BBCEB','앱을 다시 열어도');await openPic(3);
+    for(const[w,h,n]of[[1180,820,'넓은'],[1133,670,'낮은'],[390,844,'휴대폰']]){await size(w,h);await tap('#sip');await new Promise(r=>setTimeout(r,200));await shot('스포이드-'+n);await tap('#sip');
+      assert.deepEqual(await js(`[...document.querySelectorAll('#tools button,#plate')].filter(e=>e.getClientRects().length).map(e=>[e.id,e.getBoundingClientRect()]).filter(([,r])=>r.left<-1||r.top<-1||r.right>innerWidth+1||r.bottom>innerHeight+1).map(v=>v[0])`),[],n)}},
   // 순서와 상관없이 1~3단계를 다 마친 때 열리고, 건너뛴 단계는 세지 않는다. 열리는 장면 도중에 나가도 열려 있다
   async '팔레트가 열리는 때'(t){const{js,until,tap,go,openPic}=t,{lab,go2,drive}=mixing(t),done=()=>js('[shelf.all.done,shelf.all.open]');
     await lab();await go2(3);await drive('step===4');assert.deepEqual(await done(),[[3],false]);
