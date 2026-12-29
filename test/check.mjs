@@ -73,7 +73,10 @@ const parts={
       for(const[w,h]of[[1180,820],[1133,670],[390,844]]){await size(w,h);await wait(150);await enter(5);await layout(`벽 ${i}장 ${w}`,true);await shot(`벽-${i}장-${w}`);
         if(i===2){await tap('#box');await tap('.hang .sheet');await wait(500);await layout(`바구니 ${w}`,true);await shot(`바구니-${w}`);await tap('#kept .sheet');await wait(500)}
         await tap('#up');await layout(`처음 ${i}장 ${w}`,true);await shot(`처음-${i}장-${w}`)}}
-    await size(1180,820);await go(URL0+'&ttfake=20');await until(`document.querySelector('.tt-veil')`);
+    // 색 섞기 입구는 처음 화면에만 있고(겹침은 위에서 봄), 쉬는 덮개가 뜨면 그 아래로 가려진다
+    const over=()=>js(`(()=>{const r=$('#mix').getBoundingClientRect();return r.width>0&&!!document.elementFromPoint(r.x+r.width/2,r.y+r.height/2).closest('.tt-veil')})()`);
+    for(const[w,h]of[[1180,820],[1133,670],[390,844]]){await size(w,h);await go();assert.equal(await over(),false,'입구가 보임');await enter(5);assert.equal(await js(`$('#mix').hidden`),true,'벽에서는 입구가 없음');await go(URL0+'&ttfake=20');await until(`document.querySelector('.tt-veil')`);assert.equal(await over(),true,'쉬는 덮개가 입구를 가림')}
+    await size(1180,820);
     await go();await openPic(5);await until(`$('#sheetprint img').complete`);
     await cdp('Emulation.setEmulatedMedia',{media:'print'});assert.ok(await js(`(()=>{const a=$('#sheetprint').getBoundingClientRect(),b=$('#sheetprint img').getBoundingClientRect();return a.width>0&&['left','top','right','bottom'].every(k=>Math.abs(a[k]-b[k])<2)})()`),'그림이 잘리지 않음');await cdp('Emulation.setEmulatedMedia',{media:''});
     const pdf=Buffer.from((await cdp('Page.printToPDF',{preferCSSPageSize:true,printBackground:true})).data,'base64');
@@ -218,6 +221,12 @@ const parts={
     // 다른 사람은 열두 색, 처음부터
     await person('B');await go();assert.equal(await HUES(),12);assert.deepEqual(await js('shelf.all.done'),[]);await person('A');
   },
+  // 순서와 상관없이 1~3단계를 다 마친 때 열리고, 건너뛴 단계는 세지 않는다. 열리는 장면 도중에 나가도 열려 있다
+  async '팔레트가 열리는 때'(t){const{js,until,tap,go,openPic}=t,{lab,go2,drive}=mixing(t),done=()=>js('[shelf.all.done,shelf.all.open]');
+    await lab();await go2(3);await drive('step===4');assert.deepEqual(await done(),[[3],false]);
+    await tap('#out');await go2(2);await until('goal');await tap('#skip');await until('mine');await tap('#skip');await until('step===3');assert.deepEqual(await done(),[[3],false],'건너뛰면 안 셈');
+    await tap('#out');await go2(1);await drive('step===2');assert.deepEqual(await done(),[[3,1],false]);await drive('step===8');await until('!!pressed');assert.deepEqual(await done(),[[3,1,2],true]);
+    await go();assert.equal(await js('mixing'),true,'도중에 나가도 열려 있음');await openPic(1);assert.equal(await js(`$('#plate').getClientRects().length`),1)},
   async '색 동그라미와 점'(t){const{js,shot,until,size,tap,go,openPic,rub,ink}=t,{lab,grab,poke,go2,drive}=mixing(t);await js(`shelf.put({done:[1,2,3],at:[4,0],open:true})`); // 앞 세 단계는 '색 섞기'에서
     // 색 동그라미: 레시피에 없는 색, 넘치는 방울을 마구 눌러도 막히지 않음
     await lab();await go2(4);
