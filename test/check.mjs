@@ -130,6 +130,11 @@ const parts={
     await js(`(async()=>{(await db).close();await new Promise(r=>indexedDB.deleteDatabase('kids-coloring').onsuccess=r);const d=await new Promise(ok=>{const r=indexedDB.open('kids-coloring',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>ok(r.result)});
       paint.fillRect(9,9,99,99);const t=d.transaction('p','readwrite');t.objectStore('p').put(paint.getImageData(0,0,W,H),'A/2-이순신-장군');await new Promise(r=>t.oncomplete=r);d.close()})()`);
     await go();await rested();assert.equal(await count(),1,'첫 판 그림이 옮겨짐');await openMine(1,2);assert.ok((await ink()).n>=99*99);await rub();await back();await rested();for(let i=0;i<3;i++){await openPic(i+1);await rub();await back();await shot('갤러리-'+(i+2))}
+    // 지우기: 목록에서만 빠지고 그림은 남아, 앱을 다시 열어도 되돌릴 수 있음. 아직 PNG로 못 담은 그림도, 잇달아 눌러도 같음
+    const n0=await count(),shown=()=>js('list(),document.querySelectorAll("#wall .sheet").length'),last='items.reduce((a,b)=>a.at>b.at?a:b)';await openMine(1,3);const lost=await ink();await back();await rested();
+    await js(`trash(${last})`);assert.equal(await shown(),n0-1,'지우면 안 보임');await go();assert.equal(await count(),n0-1,'다시 열어도 안 보임');
+    await js(`Promise.all([trash(${last},false),trash(${last}),trash(${last},false)])`);assert.equal(await shown(),n0);await go();assert.equal(await count(),n0,'되돌림');await openMine(1,3);assert.deepEqual(await ink(),lost,'되돌린 그림이 그대로');
+    await rub(true,.8);const fresh=await ink();await js(`pick(),trash(${last})`);await go();assert.equal(await count(),n0-1);await js(`trash(${last},false)`);await go();await openMine(1,3);assert.deepEqual(await ink(),fresh,'막 칠한 그림도 되돌림');await back();await rested();
     const kept=await count();
     // 사람 바꾸기
     await person('B');await go();assert.equal(await count(),0,'다른 사람은 빈 갤러리');await openPic(2);await rub();await back();await rested();

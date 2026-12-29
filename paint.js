@@ -42,7 +42,7 @@ let db=openDb();db.catch(()=>{});
 const store=(mode,f,again=true)=>db.then(d=>new Promise((ok,no)=>{const t=d.transaction(['live','art'],mode),q=f(t.objectStore('live'),t.objectStore('art'));t.oncomplete=()=>ok(q.result);t.onabort=()=>no(t.error);if(mode==='readwrite')t.commit?.()}))
   .catch(e=>{if(!again)throw e;db=openDb();return store(mode,f,false)});
 const oops=e=>console.warn('저장 못 함',e);
-const items=[]; // 내 그림: {id, pic, at, thumb, raw}. raw = 아직 art에 못 담은 점들(저장이 안 될 때도 여기 남아 바로 보인다)
+const items=[]; // 내 그림: {id, pic, at, thumb, raw, gone}. gone = 지운 때(그림은 그대로 두어 되돌릴 수 있음). raw = 아직 art에 못 담은 점들(저장이 안 될 때도 여기 남아 바로 보인다)
 let item=null; // 지금 칠하는 그림. 새 종이는 처음 칠할 때 생긴다
 function save(){
   if(!item){item={id:Math.max(Date.now(),...items.map(t=>t.id+1)),pic:cur};items.push(item);navigator.storage?.persist?.().catch(()=>{})}
@@ -52,13 +52,16 @@ const blank=d=>!new Uint32Array(d.data.buffer).some(v=>v);
 const still=d=>{const x=mk().getContext('2d');x.putImageData(d,0,0);return x.canvas};
 function thumb(c,l){const x=mk(W/2,H/2).getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(c,0,0,W/2,H/2);x.globalCompositeOperation='multiply';x.drawImage(l,0,0,W/2,H/2);return x.canvas.toDataURL('image/jpeg',.85)}
 const drop=t=>{items.splice(items.indexOf(t),1);store('readwrite',(l,a)=>{l.delete([me,t.id]);return a.delete([me,t.id])}).catch(oops)};
-async function pack(t){const{id,pic,at,thumb,raw}=t,png=await new Promise(ok=>still(raw).toBlob(ok));if(!png||t.raw!==raw||!items.includes(t))return; // 그 사이 더 칠했으면 다음에, 지웠으면 그만
-  await store('readwrite',(l,a)=>{const q=a.put({id,pic,at,thumb,png},[me,id]);l.delete([me,id]);return q});if(t.raw===raw)t.raw=null}
+async function pack(t){const{id,pic,at,thumb,raw,gone}=t,png=await new Promise(ok=>still(raw).toBlob(ok));if(!png||t.raw!==raw||!items.includes(t))return; // 그 사이 더 칠했으면 다음에, 지웠으면 그만
+  await store('readwrite',(l,a)=>{const q=a.put({id,pic,at,thumb,png,gone},[me,id]);l.delete([me,id]);return q});if(t.raw===raw)t.raw=null}
 async function packAll(){for(const t of items.filter(t=>t.raw&&t!==item))await pack(t).catch(oops)}
+// 지우기 trash(t), 되돌리기 trash(t,false). shortcut: 지운 그림도 자리(한 장 약 2MB)를 차지함, 자리가 모자라면 오래된 것부터 비우기
+async function trash(t,off=true){t.gone=off?Date.now():undefined;
+  try{if(t.raw)await pack(t);const v=await store('readonly',(l,a)=>a.get([me,t.id]));if(v)await store('readwrite',(l,a)=>a.put({...v,gone:t.gone},[me,t.id]))}catch(e){oops(e)}}
 async function begin(){
   const[rest,live]=await Promise.all([store('readonly',(l,a)=>a.getAll(mine())),store('readonly',l=>l.getAll(mine()))]),lines=await Promise.all(live.map(v=>load(`art/l${v.pic+1}.png`)));
   live.forEach((v,k)=>{v.empty=blank(v.raw);v.thumb=thumb(still(v.raw),lines[k])}); // 칠하다가 앱이 꺼진 그림. rest보다 새것
-  items.push(...live,...rest.filter(t=>!live.some(v=>v.id===t.id)).map(({id,pic,at,thumb})=>({id,pic,at,thumb})));
+  items.push(...live,...rest.filter(t=>!live.some(v=>v.id===t.id)).map(({id,pic,at,thumb,gone})=>({id,pic,at,thumb,gone})));
   live.filter(v=>v.empty).forEach(drop)}
 const finish=()=>{if(stroke){stroke=null;save()}};
 addEventListener('tt:pause',finish);addEventListener('pagehide',finish);document.addEventListener('visibilitychange',finish);
@@ -82,7 +85,7 @@ const el=(t,o={},...k)=>{const e=Object.assign(document.createElement(t),o);e.ap
 const button=(className,name,src,onclick)=>{const b=el('button',{className,onclick},el('img',{src,alt:''}));b.setAttribute('aria-label',name);return b};
 PICS.forEach((_,i)=>$('#pads').append(button('pad','새 종이, '+NAMES[i],`art/l${i+1}.png`,()=>open(i))));
 const PEG=c=>`<svg class="peg" viewBox="0 0 20 38"><path d="M4 2h12l1.5 14L16 36h-4.5L10 26 8.500 36H4L2.500 16z" fill="${c}" stroke="#26302D" stroke-width="1.8" stroke-linejoin="round"/><path d="M3 15.500h14" stroke="#26302D" stroke-width="1.8"/></svg>`;
-function list(){const all=items.filter(t=>t.thumb).sort((a,b)=>b.at-a.at),n=all.length,wide=innerWidth>innerHeight,wall=$('#wall');
+function list(){const all=items.filter(t=>t.thumb&&!t.gone).sort((a,b)=>b.at-a.at),n=all.length,wide=innerWidth>innerHeight,wall=$('#wall');
   $('#pick').classList.toggle('empty',!n);wall.classList.toggle('few',n<(wide?4:3));
   wall.style.setProperty('--n',wide?(n<4?3:4):n<2?1:2);wall.style.setProperty('--w',wide?(n<4?'360px':'300px'):n<2?'300px':'100%');
   wall.replaceChildren(...all.map(t=>{const h=el('div',{className:'hang'},button('sheet','이어 칠하기, '+NAMES[t.pic],t.thumb,()=>open(t.pic,t)));
