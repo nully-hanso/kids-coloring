@@ -104,13 +104,15 @@ const fingers=new Map;let pinch=null;const desk=$('#desk');
 const at=e=>{const r=desk.getBoundingClientRect();return[(e.clientX-r.left-view.x)/base/view.s,(e.clientY-r.top-view.y)/base/view.s]};
 const two=()=>{const[a,b]=[...fingers.values()],r=desk.getBoundingClientRect();return{d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2-r.left,y:(a.y+b.y)/2-r.top}};
 function back1(){const u=undo.pop();if(u)paint.putImageData(u,0,0);return u}
-// 펜슬: 누르는 힘으로 굵기가 0.4~1.6배. 힘을 모르는 펜은 늘 0이나 0.5만 주므로 고른 굵기 그대로
 // 손바닥 가리기: 펜슬이 닿아 있을 때 내려온 손과 넓게 닿은 손은 칠하지 않는다. 좁게 닿아 칠해 버린 손바닥은 펜슬이 닿으면 되돌린다
 const PALM=80,SOON=500,STALE=1000; // 닿은 폭(pt), 손바닥 뒤에 펜슬이 곧 닿는 사이(ms), up이 안 온 손가락을 잊는 때(ms)
 let penSeen=false,palmAt=-SOON,force=false;
 const palm=e=>penSeen&&Math.max(e.width,e.height)>PALM; // 펜슬을 안 쓰는 집에서는 넓은 손가락도 칠한다
-const width=e=>{const p=e.pressure,w=SIZE[brush]/base/view.s;if(e.pointerType!=='pen')return w;if(p&&p!==.5)force=true;
-  return p||!force?w*(p?.4+1.2*p:1):stroke?.w||w*.4};
+// 펜슬: 누르는 힘으로 굵기가 0.25~2.2배. 보통 쓰는 힘(0.1~0.5)에서 가장 빨리 굵어지고, 0.25쯤이 고른 굵기다. 힘을 모르는 펜은 늘 0이나 0.5만 주므로 고른 굵기 그대로
+const press=p=>{const q=p**1.6;return .25+2.379*q/(q+.22)};
+const width=e=>{const p=e.pressure,w=SIZE[brush]/base/view.s;if(e.pointerType!=='pen')return w;if(p&&p!==.5)force=true;if(!force)return w;
+  const to=p||!stroke?Math.max(w*press(p),1.5/base/view.s,1.5):stroke.w; // 가는 붓을 살살 그어도 보이게
+  return stroke?stroke.w+(to-stroke.w)*.3:to}; // 힘이 떨려도 매끈하게
 function start(e){const[x,y]=at(e);if(!cells||x<0||y<0||x>=W||y>=H)return;
   // shortcut: 되돌리기는 그림 전체를 12번까지 보관(한 장 약 4MB), 더 필요하면 칠한 부분만 보관
   undo.push(paint.getImageData(0,0,W,H));if(undo.length>12)undo.shift();

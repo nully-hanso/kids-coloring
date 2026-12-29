@@ -84,8 +84,12 @@ const parts={
     await tap('.b[data-b="0"]');
     const draw=async p=>{await pen('Pressed',A,p);await pen('Moved',B,p);await pen('Released',B,0)};
     for(const p of [0,.5]){await draw(p);near(await thick(),28,'힘을 모르는 펜 '+p);await undo()}
-    const w=[];for(const p of [.1,.4,1]){await draw(p);w.push(await thick());await undo()}
-    assert.ok(w[0]<w[1]-5&&w[1]<w[2]-5,'세게 누르면 굵어짐 '+w);
+    // 힘마다 굵기(배): 살살과 보통이 뚜렷이 다르고, 가는 붓을 아주 살살 그어도 보임
+    for(const b of [0,1,2]){await tap(`.b[data-b="${b}"]`);const w=[];for(const p of [.02,.1,.25,.5001,1]){await draw(p);w.push(await thick());await undo()}
+      console.log(`   붓 ${[28,12,5][b]}pt, 힘 0.02 0.1 0.25 0.5 1.0 → ${w.map(v=>v.toFixed(1)).join(' ')}`);near(w[2],[28,12,5][b]*1.04,'보통 힘');
+      assert.ok(w[0]>=1&&w[1]<w[2]*.75&&w[3]>w[2]*1.4&&w[4]>w[3]*1.15,'세게 누르면 굵어짐 '+w)}
+    // 힘이 떨려도 굵기는 조금씩만 바뀜
+    await tap('.b[data-b="0"]');await pen('Pressed',A,.3);let was=await js('stroke.w'),jump=0;for(let i=1;i<=10;i++){await pen('Moved',[A[0]+i*5,A[1]],i%2?.4:.2);const now=await js('stroke.w');jump=Math.max(jump,Math.abs(now/was-1));was=now}await pen('Released',B,0);assert.ok(jump<.2,'매끈함 '+jump);await undo();
     // 펜슬을 떼면 손가락으로 바로 칠해지고, 두 손가락은 확대
     const finger=async what=>{await touch('touchStart',A);await touch('touchMove',B);await touch('touchEnd');assert.ok((await ink()).n>0,what);await undo()};
     await draw(.4);await undo();await finger('펜슬 뒤 바로 손가락');
