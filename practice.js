@@ -41,12 +41,12 @@ const CX=400,CY=372,at=(i,r=262)=>[CX+Math.sin(i*Math.PI/6)*r,CY-Math.cos(i*Math
 // 선생님 손: 그림 속 선생님의 오른팔이 그대로 뻗는다. 어깨 자리는 그림에서 재므로 휴대폰에서도 맞는다. 뻗는 동안 붓 든 손(.hold)은 감춘다
 const shoulder=()=>{const r=$('#who svg').getBoundingClientRect(),m=st.getScreenCTM(),q=new DOMPoint(r.left+r.width*.7,r.top+r.height*.88).matrixTransform(m.inverse());return[q.x,q.y,r.width/300/m.a]};
 const hand=(x,y)=>{const[sx,sy,k]=shoulder();return HAND(sx-x,sy-y,36*k,.9,...STEPS[step].who==='S'?['#3A3D44','#fff']:[])};
-let step=0,act=0,run=0,goal=null,p=null,held=null,trail=[],busy=false,filled={},drops=[],recipe=[],put=null,lastTouch=0,settle=()=>{};
+let step=0,act=0,run=0,goal=null,p=null,held=null,trail=[],busy=false,filled={},drops=[],recipe=[],put=null,lastTouch=0,settle=()=>{},there=false; // there = 이끌 때 이번 붓질로 목표 색에 닿음
 let gBase,gPaint,gCells,gWork,gGoal,gDim,gHalo,gBrush,gHand;
 const lerp=(a,b,t)=>a+(b-a)*t,ga=w=>w+((w.charCodeAt(w.length-1)-44032)%28?'이':'가');
 // 시계: 멈춤·쉬는 덮개가 뜨거나 화면이 가려진 동안에는 가지 않는다. 시범도 도움도 이 시계로 돈다
 let stopped=0,skew=0;const now=()=>(stopped||performance.now())-skew;
-const clock=()=>{const off=document.hidden||!!$('.tt-veil');if(off&&!stopped){stopped=performance.now();if(down){down=false;put=null;trail=[]}}else if(!off&&stopped){skew+=performance.now()-stopped;stopped=0}};
+const clock=()=>{const off=document.hidden||!!$('.tt-veil');if(off&&!stopped){stopped=performance.now();if(down){down=there=false;put=null;trail=[]}}else if(!off&&stopped){skew+=performance.now()-stopped;stopped=0;if(mine&&!down)judge()}}; // 붓질이 끊겼으면 손을 뗀 것으로 보고 이어 간다
 for(const t of['tt:pause','tt:resume','pageshow','click'])addEventListener(t,clock);document.addEventListener('visibilitychange',clock);
 // 장면이 바뀌면 옛 장면은 거기서 멈춘다
 const frame=()=>{const id=run;return new Promise(r=>{const f=()=>{if(id===run)stopped?requestAnimationFrame(f):r()};requestAnimationFrame(f)})};
@@ -118,16 +118,20 @@ async function demo(){
   await wait(900);look();await glide([[hx,hy],home()],500)}
 async function finishCell(){await wait(350);drawCell(true);await wait(650);filled[goal.i]=true;drawCells()}
 
-function smear(x,y){if(!held||Math.hypot(x-CX,y-CY)>WR*1.15){put=null;return}if(put){const d=Math.hypot(x-put[0],y-put[1]);if(d<2)return;p=rub(p,held,Math.min(d/WR,(now()-put[2])*FAST));if(goal.kind==='rub'){trail.push([x,y]);if(trail.length>9)trail.shift();drawWork();drawGoal(same(p,goal.to))}}put=[x,y,now()]}
+function smear(x,y){if(!held||Math.hypot(x-CX,y-CY)>WR*1.15){put=null;return}if(put){const d=Math.hypot(x-put[0],y-put[1]);if(d<2)return;if(!there)p=rub(p,held,Math.min(d/WR,(now()-put[2])*FAST));if(goal.kind==='rub'){trail.push([x,y]);if(trail.length>9)trail.shift();drawWork();drawGoal(!there&&same(p,goal.to))}}put=[x,y,now()]}
 
-function reset(){held=null;trail=[];put=null;drops=[];if(goal.kind==='dot'){red=new Set;goal.use='r'}if(goal.kind==='rub')p=goal.start;if(goal.kind==='cell'){recipe=rec(goal.i);goal.use='yrb';filled[goal.i]=false;drawCells()}else gCells.innerHTML='';drawPaints();drawWork();drawGoal();brush();off()}
+// 이끌 때 목표 색(물감 셋이면 가운데 색도)에 닿으면 붓을 떼라고 말한다. 뗄 때까지 색은 거기 머물고, 고리는 다 된 목표나 다음 물감에 뜬다
+function arrive(){if(there||!guide)return;const end=same(p,goal.to);if(!end&&!(goal.mid&&held!==goal.last&&p[goal.last]<goal.to[goal.last]&&based(p,goal)))return;
+  there=true;tell(ga(end?goal.name:'주황')+' 됐어! 이제 붓을 떼.');drawGoal();look(end?goalSpot:paintSpot(goal.last))}
+
+function reset(){there=false;held=null;trail=[];put=null;drops=[];if(goal.kind==='dot'){red=new Set;goal.use='r'}if(goal.kind==='rub')p=goal.start;if(goal.kind==='cell'){recipe=rec(goal.i);goal.use='yrb';filled[goal.i]=false;drawCells()}else gCells.innerHTML='';drawPaints();drawWork();drawGoal();brush();off()}
 const reached=()=>goal.kind==='rub'?same(p,goal.to):goal.kind==='cell'?!cellLeft():goal.all?share()>.95:share()>.3;
 const next=()=>goal.kind==='rub'?toward(p,goal,held):goal.kind==='cell'?(recipe.some((c,j)=>c===held&&!drops[j])?held:cellLeft()):'r';
 // 이끌기: 집을 물감이 먼저 돋보이고, 집으면 문지를 곳이 돋보인다
 function lead(){if(!guide)return look();const c=next();if(!c||reached())return look();held===c?look(...goal.kind==='rub'?[workSpot(),goalSpot]:goal.kind==='dot'?[workSpot(),[585,234,150]]:[workSpot()]):look(paintSpot(c))}
 let guide=false,mine=false,settled=null;
 function judge(){if(!mine)return;if(reached()){mine=false;settled?.();return}const c=next();
-  if(goal.kind==='rub'&&held&&c&&c!==held&&!same(p,goal.start)){const one=[...ORDER].find(k=>p[k]>.93);tell((c===goal.last&&p[c]<goal.to[c]?'이제':one?PAINTS[one]+'이 됐네.':'조금 지나갔네.')+` ${PAINTS[c]}을 문질러 볼까?`);look(paintSpot(c));return}lead()}
+  if(goal.kind==='rub'&&held&&c&&c!==held&&!same(p,goal.start)){const one=[...ORDER].find(k=>p[k]>.93);tell((c===goal.last&&p[c]<goal.to[c]?'이제':one?PAINTS[one]+'이 됐네.':guide?'이제':'조금 지나갔네.')+` ${PAINTS[c]}을 문질러 볼까?`);look(paintSpot(c));return}lead()}
 // 가만히 있으면 할 곳에 고리가 뜬다. 문지를 차례면 고리가 문지르는 길을 따라 돈다. 손은 시범에서만 나온다
 async function nudge(){const id=run;for(;;){await wait(500);if(id!==run||!mine)return;if(down||now()-lastTouch<(guide?4500:9000))continue;const c=next();if(!c)continue;const t=lastTouch;
   if(goal.kind==='rub'&&held===c){look();await glide(loops(2),2400,null,()=>ring());off();if(t===lastTouch&&mine)lead()}else look(held===c?workSpot():paintSpot(c));
@@ -156,12 +160,14 @@ $('#skip').onclick=()=>{if(!step)return leave();const S=STEPS[step],k=S.acts[act
 
 let down=false;const pt=e=>{const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(st.getScreenCTM().inverse());return[q.x,q.y]};
 st.onpointerdown=e=>{if(!mine||down)return;down=e.pointerId;lastTouch=now();off();try{st.setPointerCapture(e.pointerId)}catch{}const[x,y]=pt(e);
+  e.target.ontouchend=e.target.ontouchcancel=t=>{if(down!==false&&!t.touches.length)lift()}; // up이 안 와도 손이 다 떨어지면 뗀 것이다. 문지르면 닿은 그림이 새로 그려져 사라지므로 그 그림에서 바로 듣는다
   const c=[...goal.use].find(c=>Math.hypot(SPOT[c][0]-x,SPOT[c][1]-y)<PR+18);if(c){grab(c);lead();return}
   if(goal.kind==='cell'){const[a,b]=at(goal.i);if(held&&(Math.hypot(x-CX,y-CY)<WR+16||Math.hypot(x-a,y-b)<74)){brush(x,y);const c=held;setTimeout(()=>mine&&held===c&&brush(...SPOT[c]),260);drop(x,y).then(ok=>{if(ok===false)tell(`빈 방울은 ${PAINTS[cellLeft()]}이야.`);judge()})}return}
   if(goal.kind==='dot'){if(held&&stamp(x,y)){brush(x,y);judge()}return}
-  if(held){trail=[];smear(x,y);brush(x,y);look()}};
-st.onpointermove=e=>{if(down!==e.pointerId||!mine)return;const[x,y]=pt(e);if(goal.kind==='rub'&&held){smear(x,y);if(put)brush(x,y);if(guide&&(same(p,goal.to)||goal.mid&&held!==goal.last&&based(p,goal))){down=false;put=null;judge()}}}; // 이끌 때는 닿으면 바로 멈춰 주고, 혼자 할 때는 손을 떼야 본다
-st.onpointerup=st.onpointercancel=e=>{if(down!==e.pointerId)return;down=false;lastTouch=now();put=null;trail=[];if(mine&&goal.kind==='rub'){drawWork();judge()}};
+  if(held){trail=[];smear(x,y);brush(x,y);look();arrive()}};
+st.onpointermove=e=>{if(down!==e.pointerId||!mine)return;const[x,y]=pt(e);if(goal.kind==='rub'&&held){smear(x,y);if(put)brush(x,y);arrive()}};
+const lift=()=>{down=there=false;lastTouch=now();put=null;trail=[];if(mine&&goal.kind==='rub'){drawWork();judge()}}; // 다 됐는지는 손을 떼야 본다
+st.onpointerup=st.onpointercancel=e=>{if(down===e.pointerId)lift()};
 
 // 새 팔레트가 열리는 장면: 열두 색 가운데 일곱이 접시로 모여 섞이고, 다섯이 남는다
 async function opening(){run++;step=0;$('#pick').hidden=true;$('#play').hidden=false;$('#who').innerHTML=ITTEN;goal={kind:'none',use:''};build();
