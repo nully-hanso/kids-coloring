@@ -208,7 +208,7 @@ const parts={
     await grab('b');await wait(4600);await until(`gHand.innerHTML.includes('circle')`);assert.equal(await js(`gHand.innerHTML.includes('path')`),false,'손은 시범에서만');await shot('섞기-도움');
     await smear('!mine');await until('!!pressed');await shot('섞기-칭찬');await wait(600);await tap('#words');
     // 혼자: 파랑까지 지나쳐도 되돌아오는 길을 알려 줌. 가장 빠른 손으로도 초록을 건너뛰지 않음
-    await until('act===3&&mine');await grab('b');await js(`window.seen=0;{const o=drawWork;drawWork=()=>{if(same(p,goal.to))seen++;o()}}`);await smear('p.b>.999');assert.ok(await js('seen>10'),'빨라도 초록이 보임');
+    await until('act===3&&mine');await grab('b');await js(`window.greens=0;{const o=drawWork;drawWork=()=>{if(same(p,goal.to))greens++;o()}}`);await smear('p.b>.999');assert.ok(await js('greens>10'),'빨라도 초록이 보임');
     assert.ok(/노랑/.test(await js(`$('#words').textContent`)),'되돌아갈 길');assert.equal(await js('mine'),true);
     // 하다가 나갔다 오면 그 장면부터
     await tap('#out');assert.equal(await js(`$('#pick').hidden`),false);await lab();await go2(1);await until('act===3&&mine');await smear('false',1);assert.equal(await js('p.y'),1,'물감을 안 집으면 안 섞임');
