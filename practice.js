@@ -32,7 +32,10 @@ const STEPS=[null,
 
 // 자리: 어느 단계에서나 같다. 노랑 12시, 빨강 4시, 파랑 8시, 하양 2시, 목표 6시, 섞는 접시는 한가운데
 const CX=400,CY=372,at=(i,r=262)=>[CX+Math.sin(i*Math.PI/6)*r,CY-Math.cos(i*Math.PI/6)*r],SPOT={y:at(0),r:at(4),b:at(8),w:at(2)},PR=66,WR=150;
-const HAND='<g transform="rotate(-24) scale(.9)"><path d="M-15 8V96C-24 92-46 88-56 100-64 110-56 122-44 134L-18 166Q-8 178 10 178H42Q66 178 72 152L78 112Q80 92 62 90 58 78 44 82 38 70 15 76V8Q14-8 0-8T-15 8Z" fill="#FFE9CF" '+line(4.5)+'/><path d="M15 76V104M44 84V106M-9 4Q0-4 9 4" fill="none" '+line(3.5)+'/></g>';
+// 선생님 손: 소매는 지금 선생님의 옷 색이고, 선생님이 있는 왼쪽 아래에서 들어온다
+const hand=()=>{const[coat,cuff]=STEPS[step].who==='S'?['#3A3D44','#fff']:['#8C3B4A','#A9505F'];return`<g transform="scale(-.9 .9) rotate(-52)"><path d="M-24 190L-70 1100H150L88 180Z" fill="${coat}" ${line(4.5)}/><path d="M-15 8V96C-24 92-46 88-56 100-64 110-56 122-44 134L-18 166Q-8 178 10 178H42Q66 178 72 152L78 112Q80 92 62 90 58 78 44 82 38 70 15 76V8Q14-8 0-8T-15 8Z" fill="#FFE9CF" ${line(4.5)}/><path d="M15 76V104M44 84V106M-9 4Q0-4 9 4" fill="none" ${line(3.5)}/><path d="M-34 160Q28 138 92 148L98 198Q28 190-34 212Z" fill="${cuff}" ${line(4.5)}/></g>`};
+// 도움 고리: 막혔을 때 문지르는 길을 따라 돈다
+const ring=()=>'<circle r="34" fill="none" stroke="#FFB020" stroke-width="20" opacity=".35"/><circle r="34" fill="none" stroke="#FFB020" stroke-width="9"/>';
 let step=0,act=0,run=0,goal=null,p=null,held=null,trail=[],busy=false,filled={},drops=[],recipe=[],put=null,lastTouch=0,settle=()=>{};
 let gBase,gPaint,gCells,gWork,gGoal,gDim,gHalo,gBrush,gHand;
 const lerp=(a,b,t)=>a+(b-a)*t,ga=w=>w+((w.charCodeAt(w.length-1)-44032)%28?'이':'가');
@@ -44,15 +47,18 @@ for(const t of['tt:pause','tt:resume','pageshow','click'])addEventListener(t,clo
 const frame=()=>{const id=run;return new Promise(r=>{const f=()=>{if(id===run)stopped?requestAnimationFrame(f):r()};requestAnimationFrame(f)})};
 const wait=async ms=>{const end=now()+ms;while(now()<end)await frame()};
 const tell=(t,press=false)=>{$('#words span').textContent=t;$('#words').classList.toggle('wait',press)};
-let pressed=null;const press=t=>{tell(t,true);const id=run;return new Promise(r=>pressed=()=>{pressed=null;$('#words').classList.remove('wait');id===run&&r()})};
-$('#words').onclick=()=>pressed?.();
+let pressed=null,shown=0,from=0;const press=t=>{tell(t,true);shown=now();const id=run;return new Promise(r=>pressed=()=>{pressed=null;$('#words').classList.remove('wait');id===run&&r()})};
+// 화면 어디를 눌러도 넘어간다(다시 보기, 건너뛰기만 빼고). 말이 뜬 지 0.5초 안에 닿았거나 그 전부터 대고 있던 손은 세지 않는다. 누름의 맨 끝(click)에 넘기니 뒤의 단추나 칠하기로 이어지지 않는다
+$('#play').addEventListener('pointerdown',()=>from=now(),true);
+$('#play').onclick=e=>{if(e.target.closest('#row')||e.detail&&from<shown+500)return;pressed?.()};
 
 function build(){st.replaceChildren();gBase=add('g');gPaint=add('g');gCells=add('g');gWork=add('g');gGoal=add('g');gDim=add('g',{'pointer-events':'none'});gHalo=add('g',{'pointer-events':'none'});gBrush=add('g',{'pointer-events':'none'});gHand=add('g',{'pointer-events':'none'});
   gBase.innerHTML=`<circle cx="${CX}" cy="${CY}" r="352" fill="#FBFAF6" ${line(5)}/>`;
-  gDim.innerHTML=`<mask id="m" maskUnits="userSpaceOnUse" x="-60" y="-60" width="920" height="870"><rect x="-60" y="-60" width="920" height="870" fill="#fff"/><g id="holes"></g></mask><path d="M44 372a356 356 0 1 1 712 0a356 356 0 1 1-712 0Z" fill="#D9E3DE" mask="url(#m)" opacity="0"/>`}
-// 돋보이게: 나머지를 바탕색으로 가라앉히고, 볼 곳 둘레에 흰 고리가 한 번씩 퍼진다
-function look(...spots){const r=gDim.lastChild,disk='M44 372a356 356 0 1 1 712 0a356 356 0 1 1-712 0Z';r.setAttribute('d',goal.kind==='dot'?disk+'M34 41H766V423H34Z':disk);r.setAttribute('opacity',spots.length?.62:0);if(spots.length)$('#holes').innerHTML=spots.map(([x,y,s])=>`<circle cx="${x}" cy="${y}" r="${s}" fill="#000"/>`).join('');
-  gHalo.innerHTML=spots.length?(([x,y,s])=>`<circle cx="${x}" cy="${y}" r="${s}" fill="none" stroke="#fff" stroke-width="9"><animate attributeName="r" values="${s-4};${s+12};${s-4}" dur="1.4s" repeatCount="indefinite"/></circle>`)(spots[0]):''}
+  gDim.innerHTML=`<mask id="m" maskUnits="userSpaceOnUse" x="-60" y="-60" width="920" height="870"><rect x="-60" y="-60" width="920" height="870" fill="#fff"/><g id="holes"></g></mask><path d="M44 372a356 356 0 1 1 712 0a356 356 0 1 1-712 0Z" fill="#AEBFB7" mask="url(#m)" opacity="0"/>`}
+// 돋보이게: 선생님 차례에는 볼 곳만 밝게 남기고, 내 차례에는 어둡게 하지 않고 할 곳에 빛나는 고리만 둔다
+const teach=on=>document.body.classList.toggle('teach',on),teaching=()=>document.body.classList.contains('teach');
+function look(...spots){const r=gDim.lastChild,disk='M44 372a356 356 0 1 1 712 0a356 356 0 1 1-712 0Z',dim=spots.length&&teaching();r.setAttribute('d',goal.kind==='dot'?disk+'M34 41H766V423H34Z':disk);r.setAttribute('opacity',dim?.62:0);if(dim)$('#holes').innerHTML=spots.map(([x,y,s])=>`<circle cx="${x}" cy="${y}" r="${s}" fill="#000"/>`).join('');
+  gHalo.innerHTML=spots.length&&!dim?(([x,y,s])=>[[22,.35],[9,1]].map(([w,o])=>`<circle cx="${x}" cy="${y}" r="${s}" fill="none" stroke="#FFB020" stroke-width="${w}" opacity="${o}"><animate attributeName="r" values="${s-2};${s+10};${s-2}" dur="1.4s" repeatCount="indefinite"/></circle>`).join(''))(spots[0]):''}
 const paintSpot=c=>[...SPOT[c],PR+14],workSpot=()=>goal.kind==='dot'?[215,234,172]:[CX,CY,WR+14],goalSpot=[...at(6),84];
 
 function drawPaints(){const use=goal.use||'';gPaint.innerHTML=[...use].map(c=>{const[x,y]=SPOT[c],on=held===c;return(on?`<path d="${blob(x,y,PR+10,x)}" fill="#fff" ${line()}/>`:'')+paintBlob(x,y,on?PR:PR-4,TUBE[c],x)}).join('')}
@@ -88,26 +94,26 @@ function drawDots(){const f=(x,inner,c)=>`<rect x="${x-178}" y="44" width="356" 
 function stamp(x,y){const X=x-215,Y=y-250;if(Math.hypot(X,Y)>FR+30)return false;const left=sites.map((s,i)=>[i,Math.hypot(s[0]-X,s[1]-Y)+s[2]*190]).filter(([i])=>!red.has(i)).sort((a,b)=>a[1]-b[1]).slice(0,15);left.forEach(([i])=>red.add(i));drawDots();return true}
 
 // 손: 시범은 실제 물감으로 한다
-async function glide(pts,ms,f){const t0=now();for(;;){const t=Math.min(1,(now()-t0)/ms),e=t<.5?2*t*t:1-2*(1-t)*(1-t),u=e*(pts.length-1),i=Math.min(pts.length-2,u|0),x=pts[i][0]+(pts[i+1][0]-pts[i][0])*(u-i),y=pts[i][1]+(pts[i+1][1]-pts[i][1])*(u-i);
-  gHand.innerHTML=HAND;gHand.setAttribute('transform',`translate(${x} ${y})`);f?.(x,y);hx=x;hy=y;if(t===1)return;await frame()}}
-let hx=620,hy=700;const poke=async()=>{gHand.firstChild.style.transition='.12s';await wait(90);await glide([[hx,hy],[hx,hy-10],[hx,hy]],240)};
-const off=()=>{gHand.innerHTML='';hx=620;hy=700};
+async function glide(pts,ms,f,art=hand){const t0=now();for(;;){const t=Math.min(1,(now()-t0)/ms),e=ms<200?t:t<.5?2*t*t:1-2*(1-t)*(1-t),u=e*(pts.length-1),i=Math.min(pts.length-2,u|0),x=pts[i][0]+(pts[i+1][0]-pts[i][0])*(u-i),y=pts[i][1]+(pts[i+1][1]-pts[i][1])*(u-i);
+  gHand.innerHTML=art();gHand.setAttribute('transform',`translate(${x} ${y})`);f?.(x,y);hx=x;hy=y;if(t===1)return;await frame()}}
+let hx=120,hy=800;const poke=async()=>{gHand.firstChild.style.transition='.12s';await wait(90);await glide([[hx,hy],[hx,hy-10],[hx,hy]],240)};
+const off=()=>{gHand.innerHTML='';hx=120;hy=800};
 const loops=(n,r=70)=>Array.from({length:n*12+1},(_,i)=>[CX+Math.cos(i*.524)*r*(1+.25*Math.sin(i*.37)),CY+Math.sin(i*.524)*r]);
 async function showPick(c,real=true){look(paintSpot(c));await glide([[hx,hy],SPOT[c]],700);await poke();if(real)grab(c)}
 // 거의 닿았으면 나머지는 저절로 옮겨 가서 목표와 똑같은 색이 된다
 async function land(){const a=p;for(let t=0;t<1;){t=Math.min(1,t+.06);p=norm(Object.fromEntries([...ORDER].map(k=>[k,lerp(a[k],goal.to[k],t)])));trail=[];drawWork();await frame()}}
 async function demo(){
-  if(goal.kind==='rub'){const c=advise(p,goal.to,goal.use);await showPick(c);await wait(350);look(workSpot(),goalSpot);await glide([[hx,hy],loops(1)[0]],600,brush);trail=[];put=[hx,hy,now()];
-    const L1=loops(9);for(let i=1;i<L1.length&&!same(p,goal.to);i++){await glide([L1[i-1],L1[i]],170,(x,y)=>{smear(x,y);brush(x,y)})}
+  if(goal.kind==='rub'){const c=advise(p,goal.to,goal.use);await showPick(c);await wait(350);look(workSpot(),goalSpot);await glide([[hx,hy],loops(1,95)[0]],600,brush);trail=[];put=[hx,hy,now()];
+    const L1=loops(9,95);for(let i=1;i<L1.length&&!same(p,goal.to);i++){await glide([L1[i-1],L1[i]],80,(x,y)=>{smear(x,y);brush(x,y)})}
     for(let i=0;i<3;i++)await glide([[hx,hy],[hx+22,hy-10]],160,(x,y)=>{smear(x,y);brush(x,y)});await land();drawGoal(true)}
   if(goal.kind==='cell'){let c;while(c=cellLeft()){if(held!==c){await showPick(c);await wait(250)}look(workSpot());const k=recipe.findIndex((r,j)=>r===c&&!drops[j]);await glide([[hx,hy],dropAt(k,recipe.length)],600,brush);await poke();await drop(hx,hy);await wait(300)}await finishCell()}
   if(goal.kind==='dot'){await showPick('r');await wait(250);look(workSpot(),[585,234,150]);for(const[x,y]of[[160,210],[270,290],[230,180],[160,300],[280,210]]){if(share()>.36)break;await glide([[hx,hy],[x,y]],420,brush);await poke();stamp(x,y);await wait(420)}}
-  await wait(900);off();look()}
+  await wait(900);look();await glide([[hx,hy],[120,670]],500)}
 async function finishCell(){await wait(350);drawCell(true);await wait(650);filled[goal.i]=true;drawCells()}
 
 function smear(x,y){if(!held||Math.hypot(x-CX,y-CY)>WR*1.15){put=null;return}if(put){const d=Math.hypot(x-put[0],y-put[1]);if(d<2)return;p=rub(p,held,Math.min(d/WR,(now()-put[2])*FAST));if(goal.kind==='rub'){trail.push([x,y]);if(trail.length>9)trail.shift();drawWork();drawGoal(same(p,goal.to))}}put=[x,y,now()]}
 
-function reset(){held=null;trail=[];put=null;drops=[];if(goal.kind==='dot'){red=new Set;goal.use='r'}if(goal.kind==='rub')p=goal.start;if(goal.kind==='cell'){recipe=rec(goal.i);goal.use='yrb';filled[goal.i]=false;drawCells()}else gCells.innerHTML='';drawPaints();drawWork();drawGoal();brush();gHand.innerHTML=''}
+function reset(){held=null;trail=[];put=null;drops=[];if(goal.kind==='dot'){red=new Set;goal.use='r'}if(goal.kind==='rub')p=goal.start;if(goal.kind==='cell'){recipe=rec(goal.i);goal.use='yrb';filled[goal.i]=false;drawCells()}else gCells.innerHTML='';drawPaints();drawWork();drawGoal();brush();off()}
 const reached=()=>goal.kind==='rub'?same(p,goal.to):goal.kind==='cell'?!cellLeft():goal.all?share()>.95:share()>.3;
 const next=()=>goal.kind==='rub'?advise(p,goal.to,goal.use,held):goal.kind==='cell'?(recipe.some((c,j)=>c===held&&!drops[j])?held:cellLeft()):'r';
 // 이끌기: 집을 물감이 먼저 돋보이고, 집으면 문지를 곳이 돋보인다
@@ -115,19 +121,21 @@ function lead(){if(!guide)return look();const c=next();if(!c||reached())return l
 let guide=false,mine=false,settled=null;
 function judge(){if(!mine)return;if(reached()){mine=false;settled?.();return}const c=next();
   if(goal.kind==='rub'&&held&&c&&c!==held&&!same(p,goal.start)){const one=[...ORDER].find(k=>p[k]>.93);tell((one?PAINTS[one]+'이 됐네.':'조금 지나갔네.')+` ${PAINTS[c]}을 문질러 볼까?`);look(paintSpot(c));return}lead()}
-// 가만히 있으면 앱 손가락이 그 한 동작만 다시 보여 준다. 물감은 묻히지 않는다
+// 가만히 있으면 할 곳에 고리가 뜬다. 문지를 차례면 고리가 문지르는 길을 따라 돈다. 손은 시범에서만 나온다
 async function nudge(){const id=run;for(;;){await wait(500);if(id!==run||!mine)return;if(down||now()-lastTouch<(guide?4500:9000))continue;const c=next();if(!c)continue;const t=lastTouch;
-  if(held!==c)await showPick(c,false);else{const w=workSpot();look(w);await glide([[hx,hy],[w[0],w[1]]],600);goal.kind==='rub'?await glide(loops(2),1500):await poke()}
-  await wait(400);off();if(t===lastTouch)lastTouch=now();if(mine)lead()}}
+  if(goal.kind==='rub'&&held===c){look();await glide(loops(2),2400,null,ring);off();if(t===lastTouch&&mine)lead()}else look(held===c?workSpot():paintSpot(c));
+  if(t===lastTouch)lastTouch=now()}}
 
 async function praise(){const good=goal.kind==='dot'?'멀리서 보니 '+(goal.all?'이제 빨강이야!':'주황이야! 점들이 섞여 보여.'):ga(goal.name)+' 됐어!'+(step===1&&guide?' 노랑이랑 파랑이 만났네.':'');tell(good);look();off();held=null;brush();drawPaints();
   if(goal.kind==='rub'){await land();gGoal.innerHTML='';const c=blend(p);const g=add('g',{class:'big'},gWork);for(let t=0;t<=1;t+=.05){const e=1-(1-t)**3,[x,y]=at(6),k=1+e*1.35;g.setAttribute('transform',`translate(${x+(CX-x)*e} ${y+(CY-y)*e}) scale(${k})`);if(!t)g.innerHTML=`<circle r="${WR/2.35}" fill="#EFEDE4"/>`+THING[goal.thing](c);await frame()}}
   if(goal.kind==='cell')await finishCell();await wait(200);
   await press(good)}
 
-async function turn(g,text,led){goal=g;reset();guide=led;mine=true;lastTouch=now();tell(text);lead();nudge();const id=run;await new Promise(r=>settled=()=>id===run&&r());await praise()}
+// 선생님 차례 뒤의 첫 내 차례: 손이 나가고, 밝아지고, 가운데에 '네 차례!'가 한 번
+async function mineNow(){if(gHand.innerHTML)await glide([[hx,hy],[-400,1000]],450);off();teach(false);const e=$('#turn');e.hidden=true;void e.offsetWidth;e.hidden=false}
+async function turn(g,text,led){if(teaching())await mineNow();goal=g;reset();guide=led;mine=true;lastTouch=now();tell(text);lead();nudge();const id=run;await new Promise(r=>settled=()=>id===run&&r());await praise()}
 async function play(s,a=0,showAgain=false){run++;pressed=null;mine=false;down=false;const id=run,S=STEPS[s];if(step!==s){step=s;filled={}}act=a;
-  $('#pick').hidden=true;$('#play').hidden=false;$('#who').innerHTML=S.who==='S'?SEURAT:ITTEN;build();
+  teach(true);$('#turn').hidden=true;$('#pick').hidden=true;$('#play').hidden=false;$('#who').innerHTML=S.who==='S'?SEURAT:ITTEN;build();
   S.full?.forEach(i=>filled[i]=true);for(const[k,g]of S.acts.slice(0,a))if(k!=='say'&&k!=='demo'&&g.kind==='cell')filled[g.i]=true;
   if(showAgain){goal=S.acts[a][1];reset();tell('다시 볼까?');await wait(500);await demo()}
   for(;act<S.acts.length;act++){const[k,g,t]=S.acts[act];shelf.put({at:[s,act]});
@@ -161,7 +169,7 @@ async function opening(){run++;step=8;$('#pick').hidden=true;$('#play').hidden=f
 function icon(s,on){const S=STEPS[s],c=x=>on?x:'#fff';if(THING[S.icon]){const g=S.acts.find(a=>a[1].thing===S.icon)[1];let h=THING[S.icon](c(blend(g.to)));if(!on)h=h.replace(/fill="#(FCD202|5DA82E)"/g,'fill="#fff"');return h}
   if(S.icon==='점')return`<circle r="50" fill="#fff" ${line()}/>`+sites.filter((_,i)=>i%3===0).map(([x,y],i)=>`<circle cx="${x*.33}" cy="${y*.33}" r="4.200" fill="${on?(i%3?TUBE.y:TUBE.r):'#fff'}" stroke="${on?'none':INK}" stroke-width="1.200"/>`).join('');
   const all=S.icon==='셋'?[0,2,4,6,8,10]:[...Array(12).keys()];return all.map(i=>{const r=S.icon==='셋'?15:11.5,a=i*Math.PI/6;return`<circle cx="${Math.sin(a)*46}" cy="${-Math.cos(a)*46}" r="${r}" fill="${c(i%4?blend(sum(rec(i))):TUBE['yrb'[i/4]])}" ${line(3.5)}/>`}).join('')}
-function picker(){run++;$('#play').hidden=true;$('#pick').hidden=false;const v=shelf.all,d=new Set(v.done),[cur,scene]=v.at;$('#pick').replaceChildren(...STEPS.slice(1).map((_,k)=>{const s=k+1,b=document.createElement('button');if(k>3)b.className='r2';b.setAttribute('aria-label',s+'번째 색 섞기');
+function picker(){run++;teach(false);$('#play').hidden=true;$('#pick').hidden=false;const v=shelf.all,d=new Set(v.done),[cur,scene]=v.at;$('#pick').replaceChildren(...STEPS.slice(1).map((_,k)=>{const s=k+1,b=document.createElement('button');if(k>3)b.className='r2';b.setAttribute('aria-label',s+'번째 색 섞기');
   b.innerHTML=`<svg viewBox="-80 -80 160 160"><circle r="76" fill="#FBFAF6" ${line(4)}/>${icon(s,d.has(s))}${s===cur?`<g transform="translate(46 58) rotate(38) scale(.4)"><path d="M-9-66H9L6-190Q0-198-6-190Z" fill="#C98B4B" ${line(6)}/><path d="M-14-86h28v26h-28z" fill="#C9D2D4" ${line(6)}/><path d="M-14-60C-26-34-10-18 0 0 10-18 26-34 14-60Z" fill="#E82721" ${line(6)}/></g>`:''}</svg>`;b.onclick=()=>play(s,s===cur?scene:0);return b}))}
 $('#out').onclick=()=>$('#play').hidden?leave():picker();
 const leave=()=>location.href='./'+location.search;
