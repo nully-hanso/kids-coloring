@@ -259,6 +259,14 @@ const parts={
     await go();assert.equal(await js('COLORS[18][1]'),'#5BBCEB','앱을 다시 열어도');await openPic(3);
     for(const[w,h,n]of[[1180,820,'넓은'],[1133,670,'낮은'],[390,844,'휴대폰']]){await size(w,h);await tap('#sip');await new Promise(r=>setTimeout(r,200));await shot('스포이드-'+n);await tap('#sip');
       assert.deepEqual(await js(`[...document.querySelectorAll('#tools button,#plate')].filter(e=>e.getClientRects().length).map(e=>[e.id,e.getBoundingClientRect()]).filter(([,r])=>r.left<-1||r.top<-1||r.right>innerWidth+1||r.bottom>innerHeight+1).map(v=>v[0])`),[],n)}},
+  // 선생님 팔은 늘 하나: 시범이 시작되어 내 차례로 넘어갈 때까지 매 화면마다 뻗은 팔과 붓 든 손 가운데 꼭 하나만 보인다
+  async '선생님 팔'(t){const{js,shot,until,size,tap}=t,{lab,go2,grab}=mixing(t),wait=ms=>new Promise(r=>setTimeout(r,ms)),long=s=>until(s).catch(()=>until(s)).catch(()=>until(s));
+    for(const[w,h,n]of[[1180,820,'넓은'],[390,844,'휴대폰']])for(const s of[1,7]){await size(w,h);await lab();await go2(s);
+      await js(`window.bad=0;window.all=0;window.out=0;{const f=()=>{const arm=!!$('.arm'),hold=getComputedStyle($('#who .hold')).visibility==='visible';all++;out+=arm;if(arm===hold)bad++;requestAnimationFrame(f)};requestAnimationFrame(f)}`);
+      await until('!!pressed&&now()>shown+520');await tap('#words');await until(`$('.arm')`);await wait(150);await shot('팔-나옴-'+s+n);await long('held');await wait(1500);await shot('팔-시범-'+s+n);
+      await long('act===1&&!!pressed&&now()>shown+520');await wait(300);await tap('#words');await until('mine');await wait(300);
+      const r=await js('[bad,all,out]');console.log('   단계',s,n,'화면',r[1],'팔이 나온 화면',r[2],'둘 다/둘 다 아님',r[0]);assert.equal(r[0],0);assert.ok(r[2]>100);assert.equal(await js(`!!$('.arm')`),false);
+      if(s===1){await grab('b');await wait(4600);await until(`gHand.innerHTML.includes('circle')`);const p=await js(`gHand.getAttribute('transform')`);await shot('팔-고리-'+n);await wait(300);assert.notEqual(await js(`gHand.getAttribute('transform')`),p,'고리가 돎')}}},
   // 섞은 색 쓰기 안내: 한 번만 나오고, 끝까지 하든 도중에 나가든 그림·되돌리기·접시·내 색·고른 색이 그대로
   async '안내'(t){const{js,shot,until,size,touch,tap,go,enter,openPic,openMine,back,rested,spot,rub}=t,wait=ms=>new Promise(r=>setTimeout(r,ms)),long=s=>until(s).catch(()=>until(s)).catch(()=>until(s)), // 시범은 5초보다 길다
       all=()=>js(`(()=>{const d=paint.getImageData(0,0,W,H).data;let h=0;for(let i=0;i<d.length;i++)h=(h*31+d[i])|0;return JSON.stringify([h,undo.length,bowl,MINE.map(i=>MIX[i]),MIX[PLATE],color,dip,brush,erase,!!item,items.length,{...shelf.all,guided:0}])})()`),

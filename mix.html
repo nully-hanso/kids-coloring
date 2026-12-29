@@ -9,6 +9,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:14px}
 svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}
 #bar{position:fixed;z-index:3;left:16px;top:var(--tt-sys);display:flex;gap:4px;color:var(--tt-ink)}#bar button{width:68px;height:68px}
+#play:has(.arm) #who .hold{visibility:hidden}
 /* 선생님 차례에는 바탕이 살짝 어둡다 */body{transition:background .4s}body.teach{background:#AEBFB7}
 #play{position:fixed;inset:0;-webkit-tap-highlight-color:transparent}#say,#who{z-index:1}
 #who{position:fixed;left:24px;bottom:0;width:min(290px,33dvh)}#who>svg{display:block;width:100%}#who .tip path:last-child{transition:fill .2s}

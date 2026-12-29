@@ -38,10 +38,9 @@ const WAY=[1,2,3,4,5,6,8,7],after=s=>WAY[WAY.indexOf(s)+1];
 
 // 자리: 어느 단계에서나 같다. 노랑 12시, 빨강 4시, 파랑 8시, 하양 2시, 목표 6시, 섞는 접시는 한가운데
 const CX=400,CY=372,at=(i,r=262)=>[CX+Math.sin(i*Math.PI/6)*r,CY-Math.cos(i*Math.PI/6)*r],SPOT={y:at(0),r:at(4),b:at(8),w:at(2)},PR=66,WR=150;
-// 선생님 손: 소매는 지금 선생님의 옷 색이고, 선생님이 있는 왼쪽 아래에서 들어온다. 팔은 늘 어깨(-160,800)에서 뻗는다
-const hand=(x,y)=>HAND(y>650?65:Math.atan2(x+160,800-y)*57.3,.9,...STEPS[step].who==='S'?['#3A3D44','#fff']:[]);
-// 도움 고리: 막혔을 때 문지르는 길을 따라 돈다
-const ring=()=>'<circle r="34" fill="none" stroke="#FFB020" stroke-width="20" opacity=".35"/><circle r="34" fill="none" stroke="#FFB020" stroke-width="9"/>';
+// 선생님 손: 그림 속 선생님의 오른팔이 그대로 뻗는다. 어깨 자리는 그림에서 재므로 휴대폰에서도 맞는다. 뻗는 동안 붓 든 손(.hold)은 감춘다
+const shoulder=()=>{const r=$('#who svg').getBoundingClientRect(),m=st.getScreenCTM(),q=new DOMPoint(r.left+r.width*.7,r.top+r.height*.88).matrixTransform(m.inverse());return[q.x,q.y,r.width/300/m.a]};
+const hand=(x,y)=>{const[sx,sy,k]=shoulder();return HAND(sx-x,sy-y,36*k,.9,...STEPS[step].who==='S'?['#3A3D44','#fff']:[])};
 let step=0,act=0,run=0,goal=null,p=null,held=null,trail=[],busy=false,filled={},drops=[],recipe=[],put=null,lastTouch=0,settle=()=>{};
 let gBase,gPaint,gCells,gWork,gGoal,gDim,gHalo,gBrush,gHand;
 const lerp=(a,b,t)=>a+(b-a)*t,ga=w=>w+((w.charCodeAt(w.length-1)-44032)%28?'이':'가');
@@ -103,7 +102,9 @@ function stamp(x,y){const X=x-215,Y=y-250;if(Math.hypot(X,Y)>FR+30)return false;
 async function glide(pts,ms,f,art=hand){const t0=now();for(;;){const t=Math.min(1,(now()-t0)/ms),e=ms<200?t:t<.5?2*t*t:1-2*(1-t)*(1-t),u=e*(pts.length-1),i=Math.min(pts.length-2,u|0),x=pts[i][0]+(pts[i+1][0]-pts[i][0])*(u-i),y=pts[i][1]+(pts[i+1][1]-pts[i][1])*(u-i);
   gHand.innerHTML=art(x,y);gHand.setAttribute('transform',`translate(${x} ${y})`);f?.(x,y);hx=x;hy=y;if(t===1)return;await frame()}}
 let hx=120,hy=800;const poke=async()=>{await wait(90);await glide([[hx,hy],[hx,hy-10],[hx,hy]],240)};
-const off=()=>{gHand.innerHTML='';hx=120;hy=800};
+// 손이 쉬는 자리: 선생님 어깨 바로 앞. 시범은 여기서 나와 여기로 돌아온다
+const home=()=>{if(!$('#who svg'))return[120,800];const[x,y]=shoulder();return[x+110,y-170]};
+const off=()=>{gHand.innerHTML='';[hx,hy]=home()};
 const loops=(n,r=70)=>Array.from({length:n*12+1},(_,i)=>[CX+Math.cos(i*.524)*r*(1+.25*Math.sin(i*.37)),CY+Math.sin(i*.524)*r]);
 async function showPick(c,real=true){look(paintSpot(c));await glide([[hx,hy],SPOT[c]],700);await poke();if(real)grab(c)}
 // 거의 닿았으면 나머지는 저절로 옮겨 가서 목표와 똑같은 색이 된다
@@ -114,7 +115,7 @@ async function demo(){
     }for(let i=0;i<3;i++)await glide([[hx,hy],[hx+22,hy-10]],160,(x,y)=>{smear(x,y);brush(x,y)});await land();drawGoal(true)}
   if(goal.kind==='cell'){let c;while(c=cellLeft()){if(held!==c){await showPick(c);await wait(250)}look(workSpot());const k=recipe.findIndex((r,j)=>r===c&&!drops[j]);await glide([[hx,hy],dropAt(k,recipe.length)],600,brush);await poke();await drop(hx,hy);await wait(300)}await finishCell()}
   if(goal.kind==='dot'){await showPick('r');await wait(250);look(workSpot(),[585,234,150]);for(const[x,y]of[[160,210],[270,290],[230,180],[160,300],[280,210]]){if(share()>.36)break;await glide([[hx,hy],[x,y]],420,brush);await poke();stamp(x,y);await wait(420)}}
-  await wait(900);look();await glide([[hx,hy],[120,670]],500)}
+  await wait(900);look();await glide([[hx,hy],home()],500)}
 async function finishCell(){await wait(350);drawCell(true);await wait(650);filled[goal.i]=true;drawCells()}
 
 function smear(x,y){if(!held||Math.hypot(x-CX,y-CY)>WR*1.15){put=null;return}if(put){const d=Math.hypot(x-put[0],y-put[1]);if(d<2)return;p=rub(p,held,Math.min(d/WR,(now()-put[2])*FAST));if(goal.kind==='rub'){trail.push([x,y]);if(trail.length>9)trail.shift();drawWork();drawGoal(same(p,goal.to))}}put=[x,y,now()]}
@@ -129,7 +130,7 @@ function judge(){if(!mine)return;if(reached()){mine=false;settled?.();return}con
   if(goal.kind==='rub'&&held&&c&&c!==held&&!same(p,goal.start)){const one=[...ORDER].find(k=>p[k]>.93);tell((c===goal.last&&p[c]<goal.to[c]?'이제':one?PAINTS[one]+'이 됐네.':'조금 지나갔네.')+` ${PAINTS[c]}을 문질러 볼까?`);look(paintSpot(c));return}lead()}
 // 가만히 있으면 할 곳에 고리가 뜬다. 문지를 차례면 고리가 문지르는 길을 따라 돈다. 손은 시범에서만 나온다
 async function nudge(){const id=run;for(;;){await wait(500);if(id!==run||!mine)return;if(down||now()-lastTouch<(guide?4500:9000))continue;const c=next();if(!c)continue;const t=lastTouch;
-  if(goal.kind==='rub'&&held===c){look();await glide(loops(2),2400,null,ring);off();if(t===lastTouch&&mine)lead()}else look(held===c?workSpot():paintSpot(c));
+  if(goal.kind==='rub'&&held===c){look();await glide(loops(2),2400,null,()=>ring());off();if(t===lastTouch&&mine)lead()}else look(held===c?workSpot():paintSpot(c));
   if(t===lastTouch)lastTouch=now()}}
 
 async function praise(){const good=goal.kind==='dot'?'멀리서 보니 '+(goal.all?'이제 빨강이야!':'주황이야! 점들이 섞여 보여.'):ga(goal.name)+' 됐어!'+(step===1&&guide?' 노랑이랑 파랑이 만났네.':'');tell(good);look();off();held=null;brush();drawPaints();
@@ -138,7 +139,7 @@ async function praise(){const good=goal.kind==='dot'?'멀리서 보니 '+(goal.a
   await press(good)}
 
 // 선생님 차례 뒤의 첫 내 차례: 손이 나가고, 밝아지고, 가운데에 '네 차례!'가 한 번
-async function mineNow(){if(gHand.innerHTML)await glide([[hx,hy],[-400,1000]],450);off();teach(false);const e=$('#turn');e.hidden=true;void e.offsetWidth;e.hidden=false}
+async function mineNow(){if(gHand.innerHTML)await glide([[hx,hy],home()],450);off();teach(false);const e=$('#turn');e.hidden=true;void e.offsetWidth;e.hidden=false}
 async function turn(g,text,led){if(teaching())await mineNow();goal=g;reset();guide=led;mine=true;lastTouch=now();tell(text);lead();nudge();const id=run;await new Promise(r=>settled=()=>id===run&&r());await praise()}
 async function play(s,a=0,showAgain=false){run++;pressed=null;mine=false;down=false;const id=run,S=STEPS[s];if(step!==s){step=s;filled={}}act=a;
   teach(true);$('#turn').hidden=true;$('#pick').hidden=true;$('#play').hidden=false;$('#who').innerHTML=S.who==='S'?SEURAT:ITTEN;build();

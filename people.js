@@ -16,7 +16,7 @@ ${FACE(146,148)}
 <path d="M94 110q16-10 32-3M166 107q16-7 32 3" fill="none" ${L}/>
 <path d="M146 160q-9 14 2 18" fill="none" ${L} stroke-width="4"/><path d="M122 196q24 20 48 0" fill="none" ${L}/>
 <g fill="#F5779F" opacity=".35"><ellipse cx="86" cy="186" rx="13" ry="8"/><ellipse cx="206" cy="186" rx="13" ry="8"/></g>
-${BRUSH('#FF7F11')}${FIST()}</svg>`;
+<g class="hold">${BRUSH('#FF7F11')}${FIST()}</g></svg>`;
 const SEURAT=`<svg viewBox="0 0 300 372" role="img" aria-label="쇠라">
 <path d="M22 372c0-70 36-108 88-118h72c38 8 58 28 66 56l20-4 14 40-22 26z" fill="#3A3D44" ${L}/>
 <path d="M112 252l34 60 36-60z" fill="#fff" ${L}/><path d="M112 250l-20 24 36 52 18-14zM182 250l20 24-38 52-18-14z" fill="#50545D" ${L}/>
@@ -30,7 +30,10 @@ const SEURAT=`<svg viewBox="0 0 300 372" role="img" aria-label="쇠라">
 <path d="M128 206q18 14 36 0z" fill="#E88A7E" ${L} stroke-width="4"/>
 ${FACE(146,146)}
 <path d="M98 122q14-9 28-2M166 120q14-7 28 2" fill="none" ${L}/><path d="M146 150q-8 12 2 16" fill="none" ${L} stroke-width="4"/>
-${BRUSH('#FFD000')}${FIST()}</svg>`;
-// 가리키는 손: 손끝이 (0,0)이고 turn도만큼 기운 팔이 아래로 길게 뻗는다
-const HAND=(turn,s,coat='#8C3B4A',cuff='#A9505F')=>{const l=w=>`stroke="#26302D" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;return`<g transform="scale(${-s} ${s}) rotate(${-turn})"><path d="M-24 190L-70 1100H150L88 180Z" fill="${coat}" ${l(4.5)}/><path d="M-15 8V96C-24 92-46 88-56 100-64 110-56 122-44 134L-18 166Q-8 178 10 178H42Q66 178 72 152L78 112Q80 92 62 90 58 78 44 82 38 70 15 76V8Q14-8 0-8T-15 8Z" fill="#FFE9CF" ${l(4.5)}/><path d="M15 76V104M44 84V106M-9 4Q0-4 9 4" fill="none" ${l(3.5)}/><path d="M-34 160Q28 138 92 148L98 198Q28 190-34 212Z" fill="${cuff}" ${l(4.5)}/></g>`};
+<g class="hold">${BRUSH('#FFD000')}${FIST()}</g></svg>`;
+// 가리키는 손: 손끝이 (0,0)이고, 팔은 어깨(dx,dy)에서 뻗는다. w = 어깨 쪽 팔 굵기의 반, s = 손 크기. 손목은 좁고 어깨로 갈수록 w에 맞는다
+const HAND=(dx,dy,w,s=.9,coat='#8C3B4A',cuff='#A9505F')=>{const l=w=>`stroke="#26302D" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`,a=Math.atan2(-dx,dy),c=Math.cos(a),n=Math.sin(a),f=(u,v)=>[(-c*u-n*v)*s,(c*v-n*u)*s];
+  return`<path class="arm" d="M${f(-20,186)}L${dx+c*w} ${dy+n*w}L${dx-c*w} ${dy-n*w}L${f(82,176)}Z" fill="${coat}" ${l(4.5*s/.9)}/><g transform="scale(${-s} ${s}) rotate(${-a*57.3})"><path d="M-15 8V96C-24 92-46 88-56 100-64 110-56 122-44 134L-18 166Q-8 178 10 178H42Q66 178 72 152L78 112Q80 92 62 90 58 78 44 82 38 70 15 76V8Q14-8 0-8T-15 8Z" fill="#FFE9CF" ${l(4.5)}/><path d="M15 76V104M44 84V106M-9 4Q0-4 9 4" fill="none" ${l(3.5)}/><path d="M-30 160Q28 138 88 148L94 194Q28 186-30 208Z" fill="${cuff}" ${l(4.5)}/></g>`};
+// 도는 고리: 어느 물감 위에서도 보이게 흰 고리에 짙은 테. 흰 종이 위에서는 c로 색을 준다
+const ring=(r=34,c='#fff')=>`<circle r="${r}" fill="none" stroke="#26302D" stroke-width="${r*.3+8}"/><circle r="${r}" fill="none" stroke="${c}" stroke-width="${r*.3+2}"/>`;
 const DROP='M0-30C10-14 20-4 20 9A20 20 0 0 1-20 9C-20-4-10-14 0-30Z';
