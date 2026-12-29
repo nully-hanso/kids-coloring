@@ -1,7 +1,7 @@
 // 만들 색 고르기와 화면 오가기. 열두 색 가운데 하나를 누르면 그 색과, 하양·검정·마주 보는 색을 섞은 색이 가운데에 펼쳐진다
 let fan=-1; // 펼쳐 둔 색
-const dab=(id,x=0,y=0)=>{const[n,q]=RECIPES[id],b=document.createElement('button');b.className='dab';b.dataset.id=id;b.ariaLabel=n+(made[id]?', 만들어 본 색':'');b.style.cssText=`--c:${blend(q)};--x:${x};--y:${y}`;if(made[id])b.innerHTML=bars(q);b.onclick=()=>start(id);return b};
-function draw(){const w=$('#wheel');w.replaceChildren(...WHEEL.map((n,i)=>{const a=i*Math.PI/6,b=document.createElement('button');b.className='dab';b.ariaLabel=n;b.ariaPressed=i===fan;b.style.cssText=`--c:${blend(mixOf(i))};--x:${Math.sin(a)*33};--y:${-Math.cos(a)*33}`;b.onclick=()=>{fan=fan===i?-1:i;draw()};return b}));
+const dab=(id,x=0,y=0)=>{const[n,q]=RECIPES[id],b=document.createElement('button');b.className='dab';b.dataset.id=id;b.toggleAttribute('data-up',y>13);b.ariaLabel=n+(made[id]?', 만들어 본 색':'');b.style.cssText=`--c:${blend(q)};--x:${x};--y:${y}`;if(made[id])b.innerHTML=bars(q);b.onclick=()=>start(id);return b};
+function draw(){const w=$('#wheel');w.replaceChildren(...WHEEL.map((n,i)=>{const a=i*Math.PI/6,b=document.createElement('button');b.className='dab';const own=made['c'+i];b.ariaLabel=n+(own?', 만들어 본 색':'');b.ariaPressed=i===fan;if(own)b.innerHTML=bars(mixOf(i));b.style.cssText=`--c:${blend(mixOf(i))};--x:${Math.sin(a)*33};--y:${-Math.cos(a)*33}`;b.onclick=()=>{fan=fan===i?-1:i;draw()};return b}));
   if(fan>=0){const f=document.createElement('div'),l=[...fan%4?['c'+fan]:[],'w'+fan,'m'+fan%6,'k'+fan];f.id='fan';f.append(...l.map((id,k)=>{const a=(k+(l.length<4?.5:0))/l.length*2*Math.PI;return dab(id,Math.sin(a)*13.5,-Math.cos(a)*13.5)}));w.append(f)}
   $('#extra').replaceChildren(...['brown','apricot','skin1','skin2'].map(id=>dab(id)))}
 function colors(){keepMix();if(stage.classList.contains('lesson')&&now){once.start=true;remember()}reset();stage.hidden=true;$('#pick').hidden=false;fresh();draw()}

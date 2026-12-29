@@ -13,7 +13,7 @@ body{padding-bottom:env(safe-area-inset-bottom,0px)}
 #out{padding:2px}:is(.tt-home,.tt-stop,#out) svg{width:32px;height:32px;filter:drop-shadow(0 1px 0 #fffc);display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .sign{background:url(img/sign.png) center/100% 100%;aspect-ratio:2.9;font:400 20px/1 var(--tt-ko);padding-top:.11em;text-shadow:0 1px 0 #f3cf9f;filter:drop-shadow(0 4px 6px #4b3a2455);white-space:nowrap}
 
-/* 만들 색 고르기: 접시 위에 열두 색. 하나를 누르면 가운데에 그 색으로 만들 수 있는 색이 펼쳐진다. 만든 색에는 레시피가 붙는다 */
+/* 만들 색 고르기: 접시 위에 열두 색. 하나를 누르면 가운데에 그 색으로 만들 수 있는 색이 펼쳐진다. 만든 색에는 레시피가 붙는다(열두 색은 접시 안쪽으로, 나머지는 아래로, 맨 아래 것은 위로) */
 #pick{position:relative;flex:1;min-height:0;container-type:size}
 #wheel,#own{--d:min(calc(100cqh - var(--top) - 18px),calc(100cqw - 480px),760px)}
 #wheel{position:absolute;left:50%;top:calc(50% + var(--top)/2);width:var(--d);aspect-ratio:1;translate:-50% -50%}
@@ -23,7 +23,8 @@ body{padding-bottom:env(safe-area-inset-bottom,0px)}
 .dab[aria-pressed=true]{box-shadow:0 0 0 4px #fff,0 0 0 7px #6B3F1D}
 #fan .dab{width:calc(var(--d)*.13);animation:open .32s var(--tt-ease) both}@keyframes open{from{translate:calc(-50% - var(--x)*var(--d)*.01) calc(-50% - var(--y)*var(--d)*.01);scale:.4;opacity:0}}
 .bars{display:flex;align-items:flex-end;justify-content:center;gap:2px;height:20px}.bars i{width:7px;border-radius:2px;box-shadow:0 0 0 1px #827C75}
-.dab .bars{position:absolute;left:50%;top:calc(100% + 5px);translate:-50%;height:calc(var(--d)*.032)}.dab .bars i{width:calc(var(--d)*.0115)}
+.dab .bars{position:absolute;left:50%;top:calc(100% + 5px);translate:-50%;height:calc(var(--d)*.038)}.dab .bars i{width:calc(var(--d)*.0125)}
+.dab[data-up] .bars{top:auto;bottom:calc(100% + 5px)}#wheel>.dab .bars{left:calc(50% - var(--x)*2.5%);top:calc(50% - var(--y)*2.5%);translate:-50% -50%}
 #own{position:absolute;right:26px;top:var(--top);bottom:18px;width:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--d)*.05)}
 #extra{display:grid;grid-template-columns:auto auto;gap:calc(var(--d)*.07) calc(var(--d)*.04)}#free{width:180px;margin-top:10px}
 

@@ -217,14 +217,24 @@ function dropper(c,on){const x=clean(c);if(!got('dropper'))return;const t=pad(1,
 const PAN=17,TUBES=12; // COLORS에서 열두 색 다음 자리: 튜브 다섯, 그 뒤로 만든 색(옛것부터)
 const choose=i=>{color=i;erase=sip=false;state()};
 const swatch=(i,box,w,h)=>{const b=btn('',COLORS[i][0],()=>choose(i),mk(w,h));b.dataset.c=i;$(box).prepend(b)};
-let mixes=[];function palette(){mixes=shelf.all.mixes;COLORS.length=pats.length=PAN;$('#mine').replaceChildren();mixes.forEach((q,k)=>{setColor(PAN+k,'만든 색 '+(mixes.length-k),hue(q));swatch(PAN+k,'#mine',92,84)})} // 새것이 맨 앞
+let mixes=[];function palette(){mixes=shelf.all.mixes;COLORS.length=pats.length=PAN;$('#mine').replaceChildren();mixes.forEach((q,k)=>{setColor(PAN+k,'만든 색 '+(mixes.length-k),hue(q));swatch(PAN+k,'#mine',112,108)})} // 새것이 맨 앞
 [...ORDER].map((c,k)=>[c,TUBES+k]).reverse().forEach(([c,i])=>{setColor(i,PAINTS[c],TUBE[c]);swatch(i,'#colors',136,124)});palette();color=TUBES+1;
+// 되돌리기도 들고 다녀온다: 사람마다 한 벌, 앞뒤 그림에서 달라진 점들만. 그림 저장(kids-coloring)을 건드리지 않게 따로 둔다. 못 담아도 그림은 그대로라 그냥 간다
+const undoDb=(mode,f)=>new Promise((ok,no)=>{const r=indexedDB.open('kids-coloring-undo',1);r.onupgradeneeded=()=>r.result.createObjectStore('undo');r.onerror=()=>no(r.error);
+  r.onsuccess=()=>{const d=r.result;try{const t=d.transaction('undo',mode),q=f(t.objectStore('undo'));t.oncomplete=()=>{d.close();ok(q.result)};t.onabort=()=>{d.close();no(t.error)}}catch(e){d.close();no(e)}}});
+const px=d=>new Uint32Array(d.data.buffer),shot=()=>paint.getImageData(0,0,W,H);
+const steps=()=>{const l=[...undo,shot()].map(px);return l.slice(0,-1).map((a,k)=>{const b=l[k+1];let s=0,e=a.length;while(s<e&&a[s]===b[s])s++;while(e>s&&a[e-1]===b[e-1])e--;return{s,d:a.slice(s,e)}})};
+const unstep=l=>{let b=px(shot());return l.reduceRight((o,{s,d})=>{b=b.slice();b.set(d,s);return[new ImageData(new Uint8ClampedArray(b.buffer),W,H),...o]},[])};
+const keepUndo=(id,at)=>undoDb('readwrite',s=>undo.length?s.put({pic:cur,id,at,steps:steps()},me):s.delete(me)).catch(oops);
+const takeUndo=()=>undoDb('readwrite',s=>{const q=s.get(me);s.delete(me);return q}).catch(oops); // 한 번 꺼내면 지운다
 // 섞으러 갔다가 칠하던 그림으로: 주소의 at = [그림, 번호(새 종이면 0), 붓, 색, 확대]. 저장이 끝난 것을 보고 간다. 담지 못하면 그림을 잃으므로 가지 않는다
-async function toMix(){finish();const n=++loading,t=item;try{if(t?.raw)await store('readwrite',l=>l.put({id:t.id,pic:t.pic,at:t.at,raw:t.raw},[me,t.id]))}catch(e){return oops(e)}if(n!==loading)return;
-  const p=new URLSearchParams(location.search);p.set('at',JSON.stringify([cur,t?.id||0,brush,color,[view.s,view.x,view.y].map(v=>+v.toFixed(3))]));location.href='mix.html?'+p}
-async function fromMix(){const p=new URLSearchParams(location.search),at=p.get('at'),fresh=p.has('new');if(!at)return;p.delete('at');p.delete('new');history.replaceState(null,'','./'+(p.size?'?'+p:''));
+// 다 지운 그림은 돌아올 때 없어지므로(begin) 새 종이로 적는다. 가는 사이에는 칠하지 못하게 한다
+async function toMix(){finish();const n=++loading,t=item,id=t&&!(t.raw&&blank(t.raw))?t.id:0;document.body.inert=true;addEventListener('pagehide',()=>document.body.inert=false,{once:true});
+  try{await Promise.all([t?.raw&&store('readwrite',l=>l.put({id:t.id,pic:t.pic,at:t.at,raw:t.raw},[me,t.id])),keepUndo(id,id&&t.at)])}catch(e){document.body.inert=false;return oops(e)}if(n!==loading)return document.body.inert=false;
+  const p=new URLSearchParams(location.search);p.set('at',JSON.stringify([cur,id,brush,color,[view.s,view.x,view.y].map(v=>+v.toFixed(3))]));location.href='mix.html?'+p}
+async function fromMix(){const was=await takeUndo(),p=new URLSearchParams(location.search),at=p.get('at'),fresh=p.has('new');if(!at)return;p.delete('at');p.delete('new');history.replaceState(null,'','./'+(p.size?'?'+p:''));
   let v;try{v=JSON.parse(at)}catch{}const[pic,id,b,c,z]=Array.isArray(v)?v:[];if(COLORS[c]&&c>=TUBES)color=c;if(fresh&&mixes.length)color=COLORS.length-1;state();const t=items.find(t=>t.id===id&&t.pic===pic&&!t.gone);lobby(false);
-  if(!PICS[pic]||id&&!t)return;if(b>=0&&b<SIZE.length)brush=b;await open(pic,t);if(z?.every(Number.isFinite)&&z[0]>=1&&z[0]<=5){view={s:z[0],x:z[1],y:z[2]};apply()}}
+  if(!PICS[pic]||id&&!t)return;if(b>=0&&b<SIZE.length)brush=b;await open(pic,t);if(item===(t||null)&&!undo.length&&!stroke&&was&&was.pic===pic&&was.id===id&&was.at===(t?t.at:0)){undo=unstep(was.steps);state()}if(z?.every(Number.isFinite)&&z[0]>=1&&z[0]<=5){view={s:z[0],x:z[1],y:z[2]};apply()}}
 // 붓에 색이 묻는다: 방울이 (x,y)에서 고른 붓으로 옮겨 간다. 보여 주기만 할 뿐, 색은 이미 바뀌어 있어 바로 칠할 수 있다
 const DROP='M0-30C10-14 20-4 20 9A20 20 0 0 1-20 9C-20-4-10-14 0-30Z';
 function drip(x,y){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;$('#drip')?.remove();const b=$(`.b[data-b="${brush}"] canvas`),r=b.getBoundingClientRect(),d=html(el('div',{id:'drip'}),`<svg viewBox="-26 -36 52 72"><path d="${DROP}" fill="${COLORS[color][1]}" stroke="${INK}" stroke-width="4"/></svg>`),X=r.x+r.width/2,Y=r.y+r.height/2;document.body.append(d);
@@ -233,7 +243,7 @@ document.querySelectorAll('.b').forEach(b=>b.onclick=()=>{brush=+b.dataset.b;sip
 $('#rub').onclick=()=>{erase=!erase;sip=false;state()};$('#sip').onclick=()=>{sip=!sip;erase=false;state()};$('#undo').onclick=()=>{if(back1())save();state()};$('#mix').onclick=toMix;
 $('#back').onclick=pick;$('#print').onclick=()=>print();
 function state(){const free=!erase&&!sip; // 고른 도구 표시는 붓, 지우개, 스포이드 가운데 하나에만
-  for(const b of document.querySelectorAll('[data-c]')){const i=+b.dataset.c,on=free&&i===color,h=COLORS[i][1],m=i>=PAN,key=[h,on,got('dab','shine')].join();b.setAttribute('aria-pressed',on);if(b.key!==key){b.key=key;dab(b.firstChild,m?on?30:29:on?46:43,h,on)}} // 만든 색이 많아도 바뀐 것만 다시 그린다
+  for(const b of document.querySelectorAll('[data-c]')){const i=+b.dataset.c,on=free&&i===color,h=COLORS[i][1],m=i>=PAN,key=[h,on,got('dab','shine')].join();b.setAttribute('aria-pressed',on);if(b.key!==key){b.key=key;dab(b.firstChild,m?on?42:41:on?46:43,h,on)}} // 만든 색이 많아도 바뀐 것만 다시 그린다
   const q=mixes[color-PAN];$('#ratio').innerHTML=q&&!q.hex?bars(q):'';if(got('rub','dish')){const x=clean($('#mix canvas'));tool(x,IMG.dish,120,120);x.drawImage(IMG.rub,-38,-38,76,76)}
   for(const b of document.querySelectorAll('.b')){const n=+b.dataset.b,on=free&&n===brush;b.setAttribute('aria-pressed',on);b.style.opacity=erase&&n!==brush?.4:1;brushOn(b.firstChild,n,erase?WHITE:COLORS[color][1],on)}
   $('#rub').setAttribute('aria-pressed',erase);rubber($('#rub canvas'),erase);$('#sip').setAttribute('aria-pressed',sip);dropper($('#sip canvas'),sip);$('#undo').style.opacity=undo.length?1:.42}

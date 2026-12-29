@@ -99,9 +99,9 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 #brushes,#fix{gap:0}#tools #brushes button,#tools #fix button{width:46.6px}#brushes canvas,#fix canvas{width:46px;height:58px;max-height:100%;object-fit:contain;display:block;margin:auto}
 #brushes:not(:has([hidden])) button{width:35px!important}#brushes:not(:has([hidden])) canvas{margin:auto -5.5px}
 /* 만든 색: 많아지면 이 칸 안에서 민다. 아래에 고른 색의 레시피 */
-#mine{flex:0 1 auto;width:140px;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);align-content:start;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:12px;mask:linear-gradient(#000 calc(100% - 12px),#0000)}#mine button{height:46px;transition:transform var(--tt-press) var(--tt-ease)}#mine button:active{transform:scale(.92)}
+#mine{flex:0 1 auto;width:140px;min-height:0;display:grid;grid-template-columns:1fr 1fr;align-content:start;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:12px;mask:linear-gradient(#000 calc(100% - 12px),#0000)}#mine button{height:54px;transition:transform var(--tt-press) var(--tt-ease)}#mine button:active{transform:scale(.92)}
 #ratio{flex:none;width:140px;height:36px;padding:4px 0}.bars{display:flex;align-items:flex-end;justify-content:center;gap:4px;height:100%}.bars i{width:12px;border-radius:3px;box-shadow:0 0 0 1px #827C75}
-#mine canvas{width:46px;height:42px;max-height:100%;object-fit:contain;display:block;margin:auto}
+#mine canvas{width:56px;height:54px;display:block;margin:auto}
 #top{flex-wrap:wrap}
 /* 종이 그림자가 보이게 양옆 2px까지만 더 연다. 확대한 종이가 단추를 덮지 않는다 */
 #desk{position:relative;clip-path:inset(0 -2px);min-width:0;min-height:0;touch-action:none;margin:-12px -12px -12px 0}
@@ -116,8 +116,8 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
   #low{order:2;display:flex;flex-wrap:wrap;justify-content:space-around}
   #colors{order:-1;width:100%;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin-bottom:var(--tt-s2)}
   #colors button,#colors canvas{width:100%}#colors canvas{height:auto;max-width:62px}
-  #mine{order:-1;width:0;flex:1 1 calc(100% - 100px);display:flex;gap:2px;margin-bottom:var(--tt-s2);padding:0 16px 0 0;mask:linear-gradient(90deg,#000 calc(100% - 16px),#0000)}#mine button{flex:0 0 46px}
-  #ratio{order:-1;width:84px;height:46px;margin-bottom:var(--tt-s2)}
+  #mine{order:-1;width:0;flex:1 1 calc(100% - 100px);display:flex;gap:2px;margin-bottom:var(--tt-s2);padding:0 16px 0 0;mask:linear-gradient(90deg,#000 calc(100% - 16px),#0000)}#mine button{flex:0 0 56px}
+  #ratio{order:-1;width:84px;height:54px;margin-bottom:var(--tt-s2)}
 }
 @media (orientation:landscape){
 #low{display:contents}
