@@ -18,3 +18,21 @@ let a=part('y'),b=part('y');for(let i=0;i<80;i++)a=rub(a,part('b'),.1,1000);b=ru
 // 손이 아무리 빨라도 초록을 1초 넘게 지남
 let q=part('y'),ms=0;for(let t=0;t<9000;t+=16){q=rub(q,part('b'),99,16);const h=hue(mix(q));if(h>=100&&h<152)ms+=16}console.log('가장 빨리 문질러도 초록에 머무는 시간:',ms+'ms');assert.ok(ms>1200);
 assert.deepEqual(rub(part('y'),part('b'),5,0),part('y'));console.log('ok 섞기 계산');
+
+// 일곱 단계를 이끌어 주는 동작만 따라 해도 끝까지 마침. 지나쳐도 되돌아오고, 더 눌러도 막히지 않음
+const store={};const L=(who='A')=>new Function('localStorage','me','oops',fs.readFileSync(new URL('../mix.js',import.meta.url),'utf8')+fs.readFileSync(new URL('../lesson.js',import.meta.url),'utf8')+';return{STEPS,play,after,shelf,opened,WHEEL}')({getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v}},who,e=>{throw e});
+const follow=(g,n=400)=>{while(!g.done&&n-->0){const a=g.next();if(a.pick)g.pick(a.pick);else if(a.rub){g.rub(.5,1000);g.lift()}else if(a.press){g.press();g.lift()}else g.drop(a.drop)}return g.done};
+{const{STEPS,play,after,shelf,opened,WHEEL}=L();assert.equal(STEPS.length,7);let at=[0,0],n=0;
+  while(at[0]<7){assert.equal(opened('palette'),at[0]>=3);assert.equal(opened('dots'),false);const t=STEPS[at[0]].tasks[at[1]];assert.ok(follow(play(t)),at+' 마침');
+    for(const k of['say','turn','nice','over'])if(t[k])assert.ok(t[k].length<=34&&!/쉬|어려|난이도|도전|틀/.test(t[k]),t[k]);
+    if(t.kind!=='drop'){const g=play(t);g.pick(t.to);for(let i=0;i<200;i++)t.kind==='dot'?g.press():g.rub(1,1000);assert.equal(g.lift(),'over',at+' 지나침');assert.deepEqual(g.next(),{pick:t.from});assert.ok(follow(g),at+' 되돌아옴')}
+    else{const g=play(t);for(const c of 'krybwkrybwrybrybryb')for(let k=0;k<9;k++)for(let i=0;i<t.cells.length;i++){g.pick(c);g.drop(i)}assert.ok(g.done,at+' 마구 눌러도 참');g.filled.forEach((f,i)=>assert.equal([...f].sort().join(''),[...(WHEEL[t.cells[i]]||t.cells[i])].sort().join(''),'레시피만큼만'))}
+    at=after(...at);n++}
+  assert.ok(opened('palette')&&opened('dots'));console.log('ok 일곱 단계, 과제',n);
+  // 마친 뒤 첫 단계를 다시 해도 그대로 열려 있음
+  after(0,0);after(0,1);assert.equal(shelf.read().step,7);}
+{const b=L('B');assert.equal(b.shelf.read().step,0,'다른 사람은 처음부터');b.after(0,0);b.shelf.write({mine:[[0,1,1,0,0]]});const c=L('B').shelf.read();assert.deepEqual([c.step,c.task,c.mine],[0,1,[[0,1,1,0,0]]]);
+  store['yan.mix.B']='깨진 글';assert.equal(L('B').shelf.read().step,0,'깨져도 열림');
+  // 방울을 놓다 나가도 이어서
+  const t=b.STEPS[4].tasks[1],g=b.play(t);for(let i=0;i<7;i++){const a=g.next();a.pick?g.pick(a.pick):g.drop(a.drop)}b.shelf.write({filled:g.filled});const h=L('B').play(t,L('B').shelf.read().filled);assert.deepEqual(h.filled,g.filled);assert.ok(follow(h))}
+console.log('ok 진도와 내 색');
