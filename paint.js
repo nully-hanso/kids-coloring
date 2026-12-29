@@ -105,7 +105,7 @@ function home(){$('#mix').hidden=false;room=-1;tidy=false;$('#home').hidden=fals
 function enter(i){$('#mix').hidden=true;room=i;tidy=false;$('#home').hidden=true;$('#room').hidden=$('#up').hidden=false;show();$('#wall').scrollTop=0}
 function show(){const mine=of(room,false),gone=of(room,true),n=mine.length,wide=innerWidth>innerHeight,wall=$('#wall');
   $('#room').classList.toggle('tidy',tidy);wall.classList.toggle('many',n>(wide?6:4));
-  wall.style.setProperty('--n',wide?(n<4?Math.max(n,1):n<7?3:4):n<2?1:2);wall.style.setProperty('--w',n<2?(wide?'min(600px,(100dvh - 330px)*1.339)':'330px'):n<3&&wide?'min(470px,(100dvh - 330px)*1.339)':n<7&&wide?'322px':'100%');
+  wall.style.setProperty('--n',wide?(n<4?Math.max(n,1):n<7?3:4):n<2?1:2);wall.style.setProperty('--w',n<2?(wide?'min(600px,(100dvh - 302px - var(--top))*1.339)':'330px'):n<3&&wide?'min(470px,(100dvh - 302px - var(--top))*1.339)':n<7&&wide?'322px':'100%');
   wall.replaceChildren(...mine.map(t=>{const b=btn('sheet',(tidy?'바구니에 넣기, ':'이어 칠하기, ')+NAMES[t.pic],()=>tidy?move(t,b):open(t.pic,t),img(t.thumb)),h=el('div',{className:'hang rope'},b);
     b.dataset.id=t.id;h.style.setProperty('--r',tilt(t)+'deg');if(tidy)html(b,ARROW(false));return html(h,PEG(t))}));
   $('#kept').replaceChildren(...(tidy?gone.map(t=>{const b=btn('sheet','다시 걸기, '+NAMES[t.pic],()=>move(t,b),img(t.thumb));b.dataset.id=t.id;return html(b,ARROW(true))}):[btn('pad','새 종이, '+NAMES[room],()=>open(room),img(art(room)))]));
@@ -155,6 +155,7 @@ const width=e=>{const p=e.pressure,w=SIZE[brush]/base/view.s;if(e.pointerType!==
   return stroke?stroke.w+(to-stroke.w)*.3:to}; // 힘이 떨려도 매끈하게
 function start(e){const[x,y]=at(e);if(sip){aim=e.pointerId;return}if(!cells||x<0||y<0||x>=W||y>=H)return;
   // shortcut: 되돌리기는 그림 전체를 12번까지 보관(한 장 약 4MB), 더 필요하면 칠한 부분만 보관
+  // 칸을 바꾸기(setMask) 전에 그림을 꼭 읽는다: iPad는 그리기를 미뤄 두어서, 안 읽고 칸을 바꾸면 앞에 칠한 칸이 빠진다
   undo.push(paint.getImageData(0,0,W,H));if(undo.length>12)undo.shift();
   setMask(cells[(y|0)*W+(x|0)]);const w=width(e);stroke={id:e.pointerId,pen:e.pointerType==='pen',t:e.timeStamp,x,y,w};mark(x,y,x,y,w,4);state()}
 const forget=()=>{fingers.clear();pinch=aim=null};
@@ -198,10 +199,14 @@ const INK='#26302D',WHITE='#FFFFFF';
 function sticker(c,path,w,fill,on,big=1,small=big){const x=c.getContext('2d'),k=on?big:small;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);
   x.setTransform(k,0,0,k,c.width/2,c.height/2);x.lineCap=x.lineJoin='round';
   for(const[s,p]of on?[[INK,24],[WHITE,17],[INK,6],[fill,0]]:[[INK,6],[fill,0]]){x.strokeStyle=s;x.lineWidth=w+p/k;x.stroke(path)}}
-const BLOB=new Path2D('M-34-20 30-32-34 3 38-9-28 29 38 15'),RUB=new Path2D('M-17 15 17-15'),
+const BLOB=new Path2D('M-34-20 30-32-34 3 38-9-28 29 38 15'),
   SWISH=new Path2D('M-2-15C9-8-9 8 2 15');
-function rubber(c,on){sticker(c,RUB,38,'#F4F1EA',on,1,.88);const x=c.getContext('2d');x.lineCap='butt';x.strokeStyle='#F0869F';x.lineWidth=38;x.beginPath();x.moveTo(-17,15);x.lineTo(-3,2.6);x.stroke();
-  x.lineCap='round';x.beginPath();x.moveTo(-17,15);x.lineTo(-16,14.1);x.stroke();x.strokeStyle=INK;x.lineCap='butt';x.lineWidth=4;x.beginPath();x.moveTo(-15.6,-11.7);x.lineTo(9.6,16.9);x.stroke()}
+// 지우개: 종이 띠를 두른 네모. 스포이드와 헷갈리지 않게 반대쪽으로 기울인다
+const RUB=new Path2D('M-19-24Q-19-33-10-33H10Q19-33 19-24V33H-19Z');
+function rubber(c,on){const x=c.getContext('2d'),k=on?1:.88;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.setTransform(k,0,0,k,c.width/2,c.height/2);x.rotate(-.3);x.lineJoin='round';x.lineCap='butt';
+  for(const[s,p]of on?[[INK,24],[WHITE,17],[INK,6]]:[[INK,6]]){x.strokeStyle=s;x.lineWidth=p/k;x.stroke(RUB)}
+  x.fillStyle='#F4F1EA';x.fill(RUB);x.fillStyle='#5C9FD0';x.fillRect(-19,-8,38,41);x.fillStyle=WHITE;x.fillRect(-19,6,38,12);
+  x.strokeStyle=INK;x.lineWidth=3;x.beginPath();x.moveTo(-19,-8);x.lineTo(19,-8);x.stroke()}
 // 스포이드: 유리관에 지금 붓의 색이 담겨 있다
 const GLASS=new Path2D('M-17 17 8-8'),BULB=new Path2D('M13-13 20-20'),COLLAR=new Path2D('M0-14 14 0');
 function dropper(c,on){const x=c.getContext('2d'),k=on?1:.88;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);x.setTransform(k,0,0,k,c.width/2,c.height/2);x.lineCap=x.lineJoin='round';
