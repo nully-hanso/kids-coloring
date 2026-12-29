@@ -1,4 +1,4 @@
-// 색칠공부 검사: node test/check.mjs [kids-hub 폴더] [화면을 담을 폴더]   (Mac의 Chrome을 화면 없이 여러 개 띄워 같이 돌림)
+// 얀의 물감 검사: node test/check.mjs [kids-hub 폴더] [화면을 담을 폴더]   (Mac의 Chrome을 화면 없이 여러 개 띄워 같이 돌림)
 // kids-hub의 shared/tt.js가 kids-coloring을 알아야 통과한다.
 import http from 'node:http';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';
 const app=path.join(import.meta.dirname,'..'),hub=path.resolve(process.argv[2]||path.join(app,'../kids-hub')),shots=process.argv[3];
