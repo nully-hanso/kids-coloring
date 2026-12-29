@@ -4,7 +4,6 @@ const line=(w=4)=>`stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" s
 function blob(x,y,r,seed=1,k=.04,n=9){const p=[];for(let i=0;i<n;i++){const a=i/n*Math.PI*2,s=r*(1+k*Math.sin(i*2.4+seed*1.7));p.push([x+Math.cos(a)*s,y+Math.sin(a)*s])}
   const m=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];let d='M'+m(p[n-1],p[0]);p.forEach((v,i)=>d+='Q'+v+' '+m(v,p[(i+1)%n]));return d+'Z'}
 const paintBlob=(x,y,r,fill,seed)=>`<path d="${blob(x,y,r,seed)}" fill="${fill}" ${line()}/><path d="M${x-r*.5} ${y-r*.28}q${r*.18} ${-r*.36} ${r*.52} ${-r*.4}" fill="none" stroke="#fff" stroke-width="${r*.12}" stroke-linecap="round" opacity=".75"/>`;
-const DROP='M0-30C10-14 20-4 20 9A20 20 0 0 1-20 9C-20-4-10-14 0-30Z';
 
 const SMILE=`<circle cx="-17" cy="6" r="4.500" fill="${INK}"/><circle cx="17" cy="6" r="4.500" fill="${INK}"/><path d="M-13 22Q0 34 13 22" fill="none" ${line()}/>`;
 // 만들어 볼 것: 물감 색을 받아 그 색으로 그린다. 가운데가 0,0, 반지름 60쯤
@@ -40,7 +39,7 @@ const WAY=[1,2,3,4,5,6,8,7],after=s=>WAY[WAY.indexOf(s)+1];
 // 자리: 어느 단계에서나 같다. 노랑 12시, 빨강 4시, 파랑 8시, 하양 2시, 목표 6시, 섞는 접시는 한가운데
 const CX=400,CY=372,at=(i,r=262)=>[CX+Math.sin(i*Math.PI/6)*r,CY-Math.cos(i*Math.PI/6)*r],SPOT={y:at(0),r:at(4),b:at(8),w:at(2)},PR=66,WR=150;
 // 선생님 손: 소매는 지금 선생님의 옷 색이고, 선생님이 있는 왼쪽 아래에서 들어온다. 팔은 늘 어깨(-160,800)에서 뻗는다
-const hand=(x,y)=>{const turn=y>650?65:Math.atan2(x+160,800-y)*57.3;const[coat,cuff]=STEPS[step].who==='S'?['#3A3D44','#fff']:['#8C3B4A','#A9505F'];return`<g transform="scale(-.9 .9) rotate(${-turn})"><path d="M-24 190L-70 1100H150L88 180Z" fill="${coat}" ${line(4.5)}/><path d="M-15 8V96C-24 92-46 88-56 100-64 110-56 122-44 134L-18 166Q-8 178 10 178H42Q66 178 72 152L78 112Q80 92 62 90 58 78 44 82 38 70 15 76V8Q14-8 0-8T-15 8Z" fill="#FFE9CF" ${line(4.5)}/><path d="M15 76V104M44 84V106M-9 4Q0-4 9 4" fill="none" ${line(3.5)}/><path d="M-34 160Q28 138 92 148L98 198Q28 190-34 212Z" fill="${cuff}" ${line(4.5)}/></g>`};
+const hand=(x,y)=>HAND(y>650?65:Math.atan2(x+160,800-y)*57.3,.9,...STEPS[step].who==='S'?['#3A3D44','#fff']:[]);
 // 도움 고리: 막혔을 때 문지르는 길을 따라 돈다
 const ring=()=>'<circle r="34" fill="none" stroke="#FFB020" stroke-width="20" opacity=".35"/><circle r="34" fill="none" stroke="#FFB020" stroke-width="9"/>';
 let step=0,act=0,run=0,goal=null,p=null,held=null,trail=[],busy=false,filled={},drops=[],recipe=[],put=null,lastTouch=0,settle=()=>{};

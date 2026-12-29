@@ -31,3 +31,6 @@ const SEURAT=`<svg viewBox="0 0 300 372" role="img" aria-label="쇠라">
 ${FACE(146,146)}
 <path d="M98 122q14-9 28-2M166 120q14-7 28 2" fill="none" ${L}/><path d="M146 150q-8 12 2 16" fill="none" ${L} stroke-width="4"/>
 ${BRUSH('#FFD000')}${FIST()}</svg>`;
+// 가리키는 손: 손끝이 (0,0)이고 turn도만큼 기운 팔이 아래로 길게 뻗는다
+const HAND=(turn,s,coat='#8C3B4A',cuff='#A9505F')=>{const l=w=>`stroke="#26302D" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;return`<g transform="scale(${-s} ${s}) rotate(${-turn})"><path d="M-24 190L-70 1100H150L88 180Z" fill="${coat}" ${l(4.5)}/><path d="M-15 8V96C-24 92-46 88-56 100-64 110-56 122-44 134L-18 166Q-8 178 10 178H42Q66 178 72 152L78 112Q80 92 62 90 58 78 44 82 38 70 15 76V8Q14-8 0-8T-15 8Z" fill="#FFE9CF" ${l(4.5)}/><path d="M15 76V104M44 84V106M-9 4Q0-4 9 4" fill="none" ${l(3.5)}/><path d="M-34 160Q28 138 92 148L98 198Q28 190-34 212Z" fill="${cuff}" ${l(4.5)}/></g>`};
+const DROP='M0-30C10-14 20-4 20 9A20 20 0 0 1-20 9C-20-4-10-14 0-30Z';

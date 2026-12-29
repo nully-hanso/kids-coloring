@@ -5,7 +5,7 @@ const COLORS=[['빨강','#E0352B'],['주황','#FF7F11'],['노랑','#FFD000'],['�
 const SIZE=[28,12,5,30],DOTS=3; // 화면 pt. 넷째(DOTS)는 점 붓이 점을 흩는 폭
 const mk=(w=W,h=H)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const paint=$('#c').getContext('2d'),tmp=mk().getContext('2d'),mask=mk().getContext('2d');
-let cur=0,color=1,brush=1,erase=false,sip=false,aim=null,cells=null,maskId=0,undo=[],stroke=null,view={s:1,x:0,y:0},base=1,loading=0,linePic=null;
+let cur=0,color=1,brush=1,erase=false,sip=false,aim=null,tour=null,cells=null,maskId=0,undo=[],stroke=null,view={s:1,x:0,y:0},base=1,loading=0,linePic=null;
 
 // 크레용 결: 같은 자리는 늘 같은 결이라 여러 번 문질러도 얼룩지지 않는다
 const pat=hex=>{
@@ -49,7 +49,7 @@ const store=(mode,f,again=true)=>db.then(d=>new Promise((ok,no)=>{const t=d.tran
 const oops=e=>console.warn('저장 못 함',e);
 const items=[]; // 내 그림: {id, pic, at, thumb, raw, gone}. gone = 바구니에 넣은 때. raw = 아직 art에 못 담은 점들(저장이 안 될 때도 여기 남아 바로 보인다)
 let item=null; // 지금 칠하는 그림. 새 종이는 처음 칠할 때 생긴다
-function save(){
+function save(){if(tour)return; // 안내에서 칠한 것은 남기지 않는다
   if(!item){item={id:Math.max(Date.now(),...items.map(t=>t.id+1)),pic:cur};items.push(item);navigator.storage?.persist?.().catch(()=>{})}
   const{id,pic}=item,at=item.at=Date.now(),raw=item.raw=paint.getImageData(0,0,W,H);
   store('readwrite',l=>l.put({id,pic,at,raw},[me,id])).catch(oops)}
@@ -83,7 +83,7 @@ async function open(i,t=null){
     const [m,l,s]=await Promise.all([load(`art/c${i+1}.png`),load(`art/l${i+1}.png`),t&&!raw&&store('readonly',(l,a)=>a.get([me,t.id])).then(v=>picture(v.png))]);if(n!==loading)return;
     const x=mk().getContext('2d',{willReadFrequently:true});x.drawImage(m,0,0);
     if(raw)paint.putImageData(raw,0,0);else if(s)paint.drawImage(s,0,0);
-    const d=x.getImageData(0,0,W,H).data,c=new Uint16Array(W*H);for(let k=0;k<c.length;k++)c[k]=d[k*4]*256+d[k*4+1];cells=c;linePic=l;
+    const d=x.getImageData(0,0,W,H).data,c=new Uint16Array(W*H);for(let k=0;k<c.length;k++)c[k]=d[k*4]*256+d[k*4+1];cells=c;linePic=l;if(mixing&&!shelf.all.guided)startTour();
   }catch(e){console.warn('그림을 못 엶',e);if(n===loading)pick()}} // 빈 종이로 열면 옛 그림을 덮게 되므로 돌아간다
 async function picture(b){const u=URL.createObjectURL(b);try{return await load(u)}finally{URL.revokeObjectURL(u)}}
 // 갤러리: 처음은 그림 여섯 자리, 누르면 그 그림을 칠한 것만 걸린 벽. 바구니를 연 동안에는 누르면 넣고 되건다
@@ -126,7 +126,7 @@ const list=()=>room<0?home():show();
 {const d=shelf.all.done,C=[[1,'#3B8B4C'],[2,'#E8650F'],[3,'#F196B7'],[4,'#FCD202'],[5,'#0D5AC9'],[6,'#8A5230'],[8,'#F7C2A0'],[7,'#E82721']],P=[[19,45],[24,26],[40,14],[59,12],[78,16],[93,29],[97,47],[82,60]];
 $('#mix').innerHTML=`<svg viewBox="0 0 112 80"><path d="M56 3C88 3 109 20 109 41 109 62 90 76 72 75 60 74 62 62 53 60 43 58 40 68 28 66 12 63 3 53 3 40 3 18 26 3 56 3Z" fill="#FBFAF6" stroke="#26302D" stroke-width="3" stroke-linejoin="round"/><ellipse cx="55" cy="40" rx="9" ry="7" fill="#D9E3DE" stroke="#26302D" stroke-width="2.500"/>${P.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="8" fill="${d.includes(C[i][0])?C[i][1]:'#fff'}" stroke="#26302D" stroke-width="2.500"/>`).join('')}</svg>`;$('#mix').onclick=()=>location.href='mix.html'+location.search}
 $('#box').onclick=()=>{tidy=!tidy;show()};$('#up').onclick=home;
-function pick(){loading++;finish();const t=item;item=null;
+function pick(){loading++;endTour();finish();const t=item;item=null;
   if(t?.raw&&cells){if(blank(t.raw))drop(t);else t.thumb=thumb($('#c'),linePic)}
   $('#draw').hidden=true;$('#pick').hidden=false;if(of(cur,false).length+of(cur,true).length)enter(cur);else home();packAll()}
 
@@ -160,7 +160,7 @@ function hueAt(x,y){if(x<0||y<0||x>=W||y>=H)return;const R=10,d=paint.getImageDa
   const from=v=>{const c=[v>>16,v>>8&255,v&255],k=c.indexOf(Math.min(...c)),t=Math.max(0,(p[k]-c[k])/(256-c[k]));return t<.13&&c.every((a,k)=>Math.abs(a+(255-a)*t-p[k])<4)};
   const all=[...n].sort((a,b)=>b[1]-a[1]),v=(p[3]===255&&all.find(([v])=>from(v))||all[0])?.[0];return v===undefined?v:'#'+v.toString(16).padStart(6,'0').toUpperCase()}
 function sipUp(e){const h=hueAt(...at(e));if(!h)return;
-  let i=COLORS.findIndex((c,i)=>c?.[1]===h&&(mixing?i>=TUBES:i<TUBES));if(i<0){i=MINE[0];const q=find(h);push(blend(q)===h?q:{...q,hex:h});if(mixing)put()}choose(i)}
+  let i=COLORS.findIndex((c,i)=>c?.[1]===h&&(mixing?i>=TUBES:i<TUBES));if(i<0){i=MINE[0];const q=find(h);push(blend(q)===h?q:{...q,hex:h});if(mixing)put()}choose(i);drip(e.clientX,e.clientY)}
 desk.onpointerdown=e=>{if(e.button)return;try{desk.setPointerCapture(e.pointerId)}catch{}
   const now=e.timeStamp;
   if(e.pointerType==='pen'){
@@ -211,15 +211,18 @@ else{[...ORDER].forEach((c,k)=>{pour(TUBES+k,PAINTS[c],norm({[c]:1}));paintButto
   const b=btn('','접시 씻기',()=>{if(!bowl)return;keep();bowl=null;pour(PLATE,'접시',null);put();state()},mk(136,124));b.id='wash';$('#colors').append(b); // 씻으면 섞은 색은 내 색으로 옮겨 남는다
   MINE.forEach((i,k)=>{pour(i,'내 색 '+(k+1),shelfNow.mine[k]||null);paintButton(i,'#mine',92,84)});
   bowl=shelfNow.bowl;pour(PLATE,'접시',bowl);color=bowl?PLATE:dip}
-function put(){shelf.put({bowl,mine:MINE.map(i=>MIX[i]).filter(Boolean)})}
+function put(){if(!tour)shelf.put({bowl,mine:MINE.map(i=>MIX[i]).filter(Boolean)})}
 function keep(){const h=COLORS[PLATE][1],at=MINE.find(i=>COLORS[i][1]===h);if(!at)push(bowl);if(color===PLATE)color=at||18;if(dip>=PLATE)dip=TUBES+1}
 // 접시: 문지르면 마지막에 집은 물감이 섞이고, 톡 누르면 그 색을 집는다. 빈 접시는 톡 누르면 물감이 놓인다
 const onPlate=e=>{const r=plate.getBoundingClientRect(),k=Math.min(r.width/280,r.height/268);return[(e.clientX-r.left-r.width/2)/k,(e.clientY-r.top-r.height/2)/k,performance.now()]};
 plate.onpointerdown=e=>{if(held)return;try{plate.setPointerCapture(e.pointerId)}catch{}if(!bowl){bowl=MIX[dip];pour(PLATE,'접시',bowl)}held=onPlate(e);held.id=e.pointerId;trail=[held];drawPlate()};
 plate.onpointermove=e=>{if(held?.id!==e.pointerId)return;const n=onPlate(e),d=Math.hypot(n[0]-held[0],n[1]-held[1]);if(d<3)return;n.id=e.pointerId;
-  if(Math.hypot(n[0],n[1])<118){bowl=rub(bowl,MIX[dip],Math.min(d/100,(n[2]-held[2])*FAST));MIX[PLATE]=bowl;trail.push(n);if(trail.length>8)trail.shift()}held=n;drawPlate()};
+  if(Math.hypot(n[0],n[1])<118&&!(tour&&dip===TUBES+2&&same(bowl,GREEN))){bowl=rub(bowl,MIX[dip],Math.min(d/100,(n[2]-held[2])*FAST));MIX[PLATE]=bowl;trail.push(n);if(trail.length>8)trail.shift()}held=n;drawPlate()};
 plate.onpointerup=plate.onpointercancel=e=>{if(held?.id===e.pointerId)rubbed()};addEventListener('tt:pause',()=>held&&rubbed());
-function rubbed(){held=null;trail=[];pour(PLATE,'접시',bowl);color=PLATE;erase=sip=false;put();state()}
+function rubbed(){held=null;trail=[];pour(PLATE,'접시',bowl);color=PLATE;erase=sip=false;put();state();const r=plate.getBoundingClientRect();drip(r.x+r.width/2,r.y+r.height/2)}
+// 붓에 색이 묻는다: 방울이 (x,y)에서 고른 붓으로 옮겨 간다. 보여 주기만 할 뿐, 색은 이미 바뀌어 있어 바로 칠할 수 있다
+function drip(x,y){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;$('#drip')?.remove();const b=$(`.b[data-b="${brush}"] canvas`),r=b.getBoundingClientRect(),d=html(el('div',{id:'drip'}),`<svg viewBox="-26 -36 52 72"><path d="${DROP}" fill="${COLORS[color][1]}" stroke="${INK}" stroke-width="4"/></svg>`),X=r.x+r.width/2,Y=r.y+r.height/2;document.body.append(d);
+  d.animate([{transform:`translate(${x}px,${y}px) scale(.5)`},{transform:`translate(${(x+X)/2+26}px,${Math.min(y,Y)-20}px) scale(1)`,offset:.45},{transform:`translate(${X}px,${Y}px) scale(.55)`}],{duration:520,easing:'ease-in-out'}).onfinish=()=>{d.remove();b.animate([{transform:'none'},{transform:'scale(1.3)'},{transform:'none'}],240)}}
 document.querySelectorAll('.b').forEach(b=>b.onclick=()=>{brush=+b.dataset.b;sip=false;state()});
 $('#rub').onclick=()=>{erase=!erase;sip=false;state()};$('#sip').onclick=()=>{sip=!sip;erase=false;state()};$('#undo').onclick=()=>{if(back1())save();state()};
 $('#back').onclick=pick;$('#print').onclick=()=>print();
