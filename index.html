@@ -15,14 +15,33 @@ button:focus-visible{outline:3px solid var(--tt-ink);outline-offset:-3px;border-
 svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}
 .sheet{background:#fff;box-shadow:0 2px 10px rgba(40,60,54,.16)}
 
-/* 고르기 */
-#pick{height:100%;padding:var(--tt-sys) var(--tt-s4) var(--tt-s4);display:flex;flex-direction:column}
-#pick header{height:var(--tt-tap)}
-#six{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,auto);gap:var(--tt-s4);place-content:center}
-#six button{position:relative;aspect-ratio:1200/896;width:min(calc((100vw - 96px)/3),calc((100vh - 170px)/2*1.339));transition:transform var(--tt-press) var(--tt-ease)}
-#six button:active{transform:scale(.97)}
-#six img,#six canvas{position:absolute;inset:0;width:100%;height:100%}
-#six img{mix-blend-mode:multiply}
+/* 고르기: 위는 빨랫줄(칠한 그림), 아래는 선반(새 종이 묶음) */
+#pick{height:100%;display:flex;flex-direction:column}
+#pick header{flex:none;padding:var(--tt-sys) var(--tt-s2) 0;min-height:calc(var(--tt-sys) + var(--tt-tap))}
+#wall{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;display:grid;grid-template-columns:repeat(var(--n),1fr);align-content:start;padding:4px 0 var(--tt-s4)}
+.hang{position:relative;padding:28px var(--tt-s2) var(--tt-s2);display:grid;justify-items:center;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'%3E%3Cpath d='M0 5Q50 17 100 5' fill='none' stroke='%2326302D' stroke-width='2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0/100% 20px no-repeat}
+.hang .sheet{position:relative;display:block;width:min(100%,var(--w));aspect-ratio:1200/896;transform-origin:50% 0;rotate:var(--r)}
+.hang:has(.sheet:active) .sheet{scale:.97}
+.hang .peg{position:absolute;top:1px;left:50%;width:20px;height:38px;margin-left:-10px;z-index:1;pointer-events:none}
+.sheet img,.sheet canvas{position:absolute;inset:0;width:100%;height:100%}
+.sheet img{mix-blend-mode:multiply}
+#pads{flex:none;display:grid;grid-template-columns:repeat(6,1fr);gap:var(--tt-s4);padding:var(--tt-s3) var(--tt-s4) max(env(safe-area-inset-bottom),var(--tt-s4));background:#B9CAC2;border-top:3px solid #26302D}
+#wall.few{align-content:center;padding-bottom:var(--tt-s5)}
+/* 종이 묶음: 아래에 겹친 장이 보인다 */
+.pad{position:relative;width:calc(100% - 8px);aspect-ratio:1200/896;background:#fff;box-shadow:0 0 0 1.5px #26302D,4px 4px 0 0 #fff,4px 4px 0 1.5px #26302D,8px 8px 0 0 #fff,8px 8px 0 1.5px #26302D;transition:transform var(--tt-press) var(--tt-ease)}
+.pad:active{transform:translate(4px,4px)}
+.pad img{width:100%;height:100%;display:block}
+/* 아직 칠한 그림이 없으면 새 종이가 화면을 다 쓴다 */
+.empty #wall{display:none}
+.empty #pads{flex:1;min-height:0;background:none;border:0;grid-template-columns:repeat(3,auto);place-content:center;gap:var(--tt-s5)}
+.empty .pad{width:min(calc((100vw - 140px)/3),calc((100dvh - 210px)/2*1.339))}
+@media (orientation:portrait){
+  #pads{grid-template-columns:repeat(3,1fr);gap:var(--tt-s3);padding:var(--tt-s3) var(--tt-s3) max(env(safe-area-inset-bottom),var(--tt-s4))}
+  .hang{padding-left:9px;padding-right:9px}
+  .empty #pads{grid-template-columns:repeat(2,auto);gap:var(--tt-s4)}
+  .empty .pad{width:min(calc((100vw - 76px)/2),calc((100dvh - 250px)/3*1.339))}
+}
 
 /* 칠하기 */
 #draw{height:100%;display:grid;grid-template-columns:140px 1fr;padding:var(--tt-sys) var(--tt-s3) var(--tt-s2) var(--tt-s2);column-gap:var(--tt-s2)}
@@ -32,9 +51,9 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 #tools .pair>button:active,#colors button:active{transform:scale(.92)}
 #colors{display:grid;grid-template-columns:68px 68px;gap:4px}
 .pair{gap:4px}
-#colors canvas,.b canvas{width:64px;height:58px;max-height:100%;display:block;margin:auto}
-#tools [aria-pressed=true]{background:#BCCCC5;border-radius:var(--tt-r-cell)}
+#colors canvas{width:68px;height:62px;object-fit:contain}#rub canvas{width:64px;height:58px}#colors canvas,#rub canvas{max-height:100%;display:block;margin:auto;object-fit:contain}
 .pair{display:flex}
+#brushes{gap:0}#tools #brushes button{width:46.6px}#brushes canvas{width:46px;height:58px;max-height:100%;object-fit:contain;display:block;margin:auto}
 #top{flex-wrap:wrap}
 #desk{position:relative;overflow:hidden;min-width:0;min-height:0;touch-action:none;margin:-12px -12px -12px 0}
 #paper{position:absolute;transform-origin:0 0;touch-action:none}
@@ -47,9 +66,7 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
   #desk{order:1;margin:0 calc(var(--tt-s2)*-1)}
   #low{order:2;display:flex;flex-wrap:wrap;justify-content:space-around}
   #colors{order:-1;width:100%;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin-bottom:var(--tt-s2)}
-  #colors button,#colors canvas{width:100%}#colors canvas{height:auto;max-width:58px}
-  #six{grid-template-columns:repeat(2,auto);gap:var(--tt-s3)}
-  #six button{width:min(calc((100vw - 66px)/2),calc((100vh - 220px)/3*1.339))}
+  #colors button,#colors canvas{width:100%}#colors canvas{height:auto;max-width:62px}
 }
 @media (orientation:landscape){#low{display:contents}}
 #sheetprint{display:none}
@@ -60,15 +77,15 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
   #sheetprint img{position:absolute;top:0;left:100%;width:calc(100%*1200/896);transform-origin:0 0;transform:rotate(90deg)}}
 </style><script src="/kids-hub/shared/tt.js"></script> <!-- defer 없이: 다른 앱과 같게 -->
 </head><body>
-<main id="pick"><header data-tt-bar></header><div id="six"></div></main>
+<main id="pick"><header data-tt-bar="stay"></header><div id="wall"></div><div id="pads"></div></main>
 <main id="draw" hidden>
   <div id="tools">
     <div id="top" class="pair" data-tt-bar><button id="back" aria-label="그림 고르기"><svg class="i"><use href="/kids-hub/shared/icons.svg#i-back"/></svg></button>
       <button id="print" aria-label="빈 그림 인쇄"><svg class="i"><use href="/kids-hub/shared/icons.svg#i-print"/></svg></button></div>
     <div id="low">
       <div id="colors"></div>
-      <div class="pair"><button class="b" data-b="0" aria-label="굵은 붓"><canvas width="128" height="116"></canvas></button><button class="b" data-b="1" aria-label="가는 붓"><canvas width="128" height="116"></canvas></button></div>
-      <div class="pair"><button id="rub" aria-label="지우개"><svg class="i" viewBox="0 0 24 24"><path d="M8.5 19.5 3.8 14.8a1.8 1.8 0 0 1 0-2.6l8.4-8.4a1.8 1.8 0 0 1 2.6 0l5.4 5.4a1.8 1.8 0 0 1 0 2.6l-7.7 7.7zM8 8l8 8M12.5 19.5H21"/></svg></button>
+      <div class="pair" id="brushes"><button class="b" data-b="0" aria-label="굵은 붓"><canvas width="92" height="116"></canvas></button><button class="b" data-b="1" aria-label="중간 붓"><canvas width="92" height="116"></canvas></button><button class="b" data-b="2" aria-label="가는 붓"><canvas width="92" height="116"></canvas></button></div>
+      <div class="pair"><button id="rub" aria-label="지우개"><canvas width="128" height="116"></canvas></button>
       <button id="undo" aria-label="되돌리기"><svg class="i" viewBox="0 0 24 24"><path d="M8.5 4.5 4 9l4.5 4.5M4 9h10a5.5 5.5 0 0 1 0 11H9"/></svg></button></div>
     </div>
   </div>

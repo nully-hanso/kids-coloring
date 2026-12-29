@@ -1,4 +1,4 @@
-// 색칠공부 검사: node test/check.mjs [kids-hub 폴더] [화면을 담을 폴더]   (Mac의 Chrome을 화면 없이 띄움)
+// 색칠공부 검사: node test/check.mjs [kids-hub 폴더] [화면을 담을 폴더]   (Mac의 Chrome을 화면 없이 여러 개 띄워 같이 돌림)
 // kids-hub의 shared/tt.js가 kids-coloring을 알아야 통과한다.
 import http from 'node:http';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import assert from 'node:assert/strict';import {spawn} from 'node:child_process';
 const app=path.join(import.meta.dirname,'..'),hub=path.resolve(process.argv[2]||path.join(app,'../kids-hub')),shots=process.argv[3];
@@ -6,74 +6,136 @@ const TYPE={html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+
 const server=http.createServer((q,r)=>{const p=decodeURIComponent(q.url.split('?')[0]).replace(/\/$/,'/index.html'),m=p.match(/^\/kids-(hub|coloring)\/(.*)/),f=m&&path.join(m[1]==='hub'?hub:app,m[2]);
   if(!f||!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':TYPE[path.extname(f).slice(1)]||'application/octet-stream'});r.end(fs.readFileSync(f))});
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
-const root=`http://127.0.0.1:${server.address().port}`,URL0=root+'/kids-coloring/?mock=1',home=fs.mkdtempSync(path.join(os.tmpdir(),'coloring-'));
-const chrome=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless=new','--remote-debugging-port=0','--no-first-run','--user-data-dir='+home,'about:blank'],{stdio:['ignore','ignore','pipe']});
-const port=await new Promise((ok,no)=>{let s='';chrome.stderr.on('data',d=>{s+=d;const m=s.match(/127\.0\.0\.1:(\d+)/);if(m)ok(m[1])});chrome.on('exit',()=>no(new Error('Chrome이 안 뜸'+s)))});
+const root=`http://127.0.0.1:${server.address().port}`,URL0=root+'/kids-coloring/?mock=1';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-try{
-  const page=(await(await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t=>t.type==='page'),ws=new WebSocket(page.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
-  let n=0;const calls=new Map,errors=[];
-  ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){const[ok,no]=calls.get(m.id);m.error?no(new Error(m.error.message)):ok(m.result)}else if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.exception?.description)};
-  const cdp=(method,params={})=>new Promise((ok,no)=>{calls.set(++n,[ok,no]);ws.send(JSON.stringify({id:n,method,params}))});
-  const js=async s=>{const r=await cdp('Runtime.evaluate',{expression:s,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw new Error(s+'\n'+r.exceptionDetails.exception?.description);return r.result.value};
-  const until=async s=>{for(let i=0;i<100;i++){try{if(await js(s))return}catch{}await wait(50)}await shot('멈춘곳').catch(()=>{});throw new Error('기다려도 안 됨: '+s+' / '+await js(`JSON.stringify([location.href,cur,!!cells,$('#draw').hidden,!!document.querySelector('.tt-veil'),document.hidden])`).catch(e=>e.message)+errors)};
-  const size=(width,height)=>cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:2,mobile:true});
-  const touch=(type,...p)=>cdp('Input.dispatchTouchEvent',{type,touchPoints:p.map(([x,y],id)=>({x,y,id}))});
-  const go=async(url=URL0)=>{await cdp('Page.navigate',{url});await until(`location.href===${JSON.stringify(url)}&&document.readyState==='complete'&&typeof cards==='object'`)};
-  const tap=async s=>{const[x,y]=await js(`(()=>{const r=document.querySelector(${JSON.stringify(s)}).getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()`);await touch('touchStart',[x,y]);await touch('touchEnd')};
-  const openPic=async i=>{await tap(`#six button:nth-child(${i})`);await until(`cur===${i-1}&&cells&&!$('#draw').hidden`)};
-  const spot=(x,y)=>js(`(()=>{const r=$('#paper').getBoundingClientRect();return[r.x+r.width*${x},r.y+r.height*${y}]})()`);
-  const rub=async(lift=true,y=.5)=>{for(let i=0;i<=20;i++)await touch(i?'touchMove':'touchStart',await spot(.1+i*.04,y));if(lift)await touch('touchEnd')};
-  // 칠한 점 수, 그 점들이 든 칸, 그림 전체 해시
-  const ink=()=>js(`(()=>{const d=paint.getImageData(0,0,W,H).data,s=new Set;let n=0,h=0;for(let i=0;i<cells.length;i++){if(d[i*4+3]){n++;s.add(cells[i])}h=(h*31+d[i*4]+d[i*4+3])|0}return{n,cells:[...s],h}})()`);
-  const person=id=>js(`localStorage.setItem('tt.profile',JSON.stringify({id:'${id}',name:'${id}',kind:'child',daily_minutes:40}))`);
-  const shot=async name=>{if(shots)fs.writeFileSync(path.join(shots,name+'.png'),Buffer.from((await cdp('Page.captureScreenshot')).data,'base64'))};
-  // 문·멈춤·도구·종이가 서로 겹치지 않고 화면 안에 있는지
-  const layout=async what=>assert.deepEqual(await js(`(()=>{const e=[...document.querySelectorAll('button,a,#paper')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'),bad=[];
-    const R=e.map(x=>x.getBoundingClientRect()),name=x=>x.id||x.getAttribute('aria-label');
-    if(!e.some(x=>x.className==='tt-home')||!e.some(x=>x.className==='tt-stop'))bad.push('문이나 멈춤이 없음');
-    R.forEach((a,i)=>{if(a.left<-1||a.top<-1||a.right>innerWidth+1||a.bottom>innerHeight+1)bad.push(name(e[i])+' 화면 밖');
-      R.forEach((b,j)=>{if(j>i&&a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1)bad.push(name(e[i])+' × '+name(e[j]))})});return bad})()`),[],what);
 
-  await cdp('Page.enable');await cdp('Runtime.enable');await cdp('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
-  for(const[w,h]of[[1180,820],[1133,670],[390,844]]){await size(w,h);await go();await wait(200);await layout(`고르기 ${w}`);await shot(`고르기-${w}`);await openPic(1);await wait(200);await layout(`칠하기 ${w}`);await shot(`칠하기-${w}`)}
-  console.log('ok 화면: 문·멈춤·도구·종이가 안 겹침 (1180×820, 1133×670, 390×844)');
+async function session(part){
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'coloring-'));
+  const chrome=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless=new','--remote-debugging-port=0','--no-first-run','--user-data-dir='+home,'about:blank'],{stdio:['ignore','ignore','pipe']});
+  try{
+    const port=await new Promise((ok,no)=>{let s='';chrome.stderr.on('data',d=>{s+=d;const m=s.match(/127\.0\.0\.1:(\d+)/);if(m)ok(m[1])});chrome.on('exit',()=>no(new Error('Chrome이 안 뜸'+s)))});
+    const page=(await(await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t=>t.type==='page'),ws=new WebSocket(page.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);
+    let n=0;const calls=new Map,errors=[];
+    ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){const[ok,no]=calls.get(m.id);m.error?no(new Error(m.error.message)):ok(m.result)}else if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.exception?.description)};
+    const cdp=(method,params={})=>new Promise((ok,no)=>{calls.set(++n,[ok,no]);ws.send(JSON.stringify({id:n,method,params}))});
+    const js=async s=>{const r=await cdp('Runtime.evaluate',{expression:s,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw new Error(s+'\n'+r.exceptionDetails.exception?.description);return r.result.value};
+    const shot=async name=>{if(shots)fs.writeFileSync(path.join(shots,name+'.png'),Buffer.from((await cdp('Page.captureScreenshot')).data,'base64'))};
+    const until=async s=>{for(let i=0;i<100;i++){try{if(await js(s))return}catch{}await wait(50)}await shot('멈춘곳').catch(()=>{});throw new Error('기다려도 안 됨: '+s+' '+errors)};
+    const size=(width,height)=>cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:2,mobile:true});
+    const touch=(type,...p)=>cdp('Input.dispatchTouchEvent',{type,touchPoints:p.map(([x,y],id)=>({x,y,id}))});
+    const pen=(type,[x,y],force)=>cdp('Input.dispatchMouseEvent',{type:'mouse'+type,x,y,force,pointerType:'pen',button:'left',buttons:type==='Released'?0:1,clickCount:1});
+    const go=async(url=URL0)=>{await cdp('Page.navigate',{url:'about:blank'});await until(`location.href==='about:blank'`);await cdp('Page.navigate',{url});await until(`document.readyState==='complete'&&typeof items==='object'&&ready`)};
+    const tap=async s=>{const[x,y]=await js(`(()=>{const e=document.querySelector(${JSON.stringify(s)});if(e.closest('#pick'))e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()`);await touch('touchStart',[x,y]);await touch('touchEnd')};
+    const opened=i=>until(`cur===${i-1}&&cells&&!$('#draw').hidden`);
+    const openPic=async i=>{await tap(`#pads button:nth-child(${i})`);await opened(i)};
+    const openMine=async(k,i)=>{await tap(`.hang:nth-child(${k}) .sheet`);await opened(i)};
+    const back=async()=>{await tap('#back');await until(`!$('#pick').hidden`)};
+    const rested=()=>until(`items.every(t=>!t.raw)`);
+    const spot=(x,y)=>js(`(()=>{const r=$('#paper').getBoundingClientRect();return[r.x+r.width*${x},r.y+r.height*${y}]})()`);
+    const rub=async(lift=true,y=.5)=>{for(let i=0;i<=20;i++)await touch(i?'touchMove':'touchStart',await spot(.1+i*.04,y));if(lift)await touch('touchEnd')};
+    // 칠한 점 수, 그 점들이 든 칸, 그림 전체 해시
+    const ink=()=>js(`(()=>{const d=paint.getImageData(0,0,W,H).data,s=new Set;let n=0,h=0;for(let i=0;i<cells.length;i++){if(d[i*4+3]){n++;s.add(cells[i])}h=(h*31+d[i*4]+d[i*4+3])|0}return{n,cells:[...s],h}})()`);
+    // 붓 굵기: 하늘(넓은 칸)에 짧은 줄을 긋고 세로로 칠해진 화면 pt. 그림에 남기지 않음
+    const thick=()=>js(`(()=>{const d=paint.getImageData(0,0,W,H).data;let a=H,b=-1;for(let i=0;i<W*H;i++)if(d[i*4+3]>127){const y=i/W|0;a=Math.min(a,y);b=Math.max(b,y)}return(b-a+1)*base*view.s})()`);
+    const person=id=>js(`localStorage.setItem('tt.profile',JSON.stringify({id:'${id}',name:'${id}',kind:'child',daily_minutes:40}))`);
+    await cdp('Page.enable');await cdp('Runtime.enable');await cdp('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});await size(1180,820);await go();
+    await part({cdp,js,shot,until,size,touch,pen,go,tap,openPic,openMine,back,rested,spot,rub,ink,thick,person});
+    assert.deepEqual(errors,[]);
+  }finally{chrome.removeAllListeners('exit');chrome.kill();await wait(500);fs.rmSync(home,{recursive:true,force:true,maxRetries:5})}
+}
 
-  await size(1180,820);await go();await openPic(1);
-  for(const y of [.15,.35,.6,.7,.8,.93]){await rub(true,y);const k=await ink();assert.ok(k.n>50,'호랑이 칠해짐 '+y);assert.equal(k.cells.length,1,'호랑이 한 칸 안에만 '+y);await tap('#undo')}
-  // 그림과 칸이 짝인지: 칸이 바뀌는 자리에는 검은 선이 있어야 함
-  for(let i=1;i<=6;i++){const off=await js(`(async()=>{const a=mk().getContext('2d'),b=mk().getContext('2d');a.fillStyle='#fff';a.fillRect(0,0,W,H);a.drawImage(await load('art/l${i}.png'),0,0,W,H);b.drawImage(await load('art/c${i}.png'),0,0);
-    const l=a.getImageData(0,0,W,H).data,c=b.getImageData(0,0,W,H).data;let n=0,bad=0;for(let k=0;k<W*H-1;k++)if((k+1)%W&&(c[k*4]!==c[k*4+4]||c[k*4+1]!==c[k*4+5])){n++;if(Math.min(l[k*4],l[k*4+4])>128)bad++}return bad/n})()`);console.log('   그림과 칸',i,'어긋남',(off*100).toFixed(2)+'%');assert.ok(off<.02,i+'번 그림과 칸이 어긋남')}
-  await rub();const one=await ink();
-  assert.ok(one.n>500,'칠해짐');assert.equal(one.cells.length,1,'한 칸 안에만');
-  assert.ok(await js(`new Set(Array.from({length:960},(_,x)=>cells[448*W+120+x])).size>3`),'여러 칸을 지나가며 문질렀음');
-  await tap('#rub');await rub();await rub();assert.ok((await ink()).n<one.n*.02,'지우개');
-  await tap('#undo');await tap('#undo');assert.equal((await ink()).h,one.h,'되돌리기');await tap('#rub');
-  const[cx,cy]=await spot(.5,.5);await touch('touchStart',[cx-50,cy]);await touch('touchStart',[cx-50,cy],[cx+50,cy]);
-  for(let i=1;i<=5;i++)await touch('touchMove',[cx-50-i*20,cy],[cx+50+i*20,cy]);await touch('touchEnd');
-  assert.ok(await js('view.s>2'),'확대');assert.equal((await ink()).h,one.h,'확대할 때는 안 칠해짐');
-  console.log('ok 칠하기, 칸 밖으로 안 샘, 지우개, 되돌리기, 확대');
-
-  // 여섯 장: 손을 떼자마자 나가도, 문지르는 중에 나가도 남는지
-  await person('A');const A=[];
-  for(let i=1;i<=6;i++){await go();await openPic(i);await rub(i%2===1);if(i%2===0)await wait(100);A.push(await ink());assert.equal(A.at(-1).cells.length,1,i+'번 한 칸 안에만');await cdp('Page.navigate',{url:'about:blank'});await until(`location.href==='about:blank'`);if(i%2===0)await touch('touchEnd').catch(()=>{})}
-  const all=async()=>{const o=[];for(let i=1;i<=6;i++){await go();await openPic(i);o.push(await ink())}return o};
-  assert.deepEqual(await all(),A,'여섯 장이 그대로');
-  await go();await until(`cards.every(c=>c.getImageData(0,0,W,H).data.some(v=>v))`);await shot('고르기-칠한것');
-  console.log('ok 여섯 장 저장: 바로 나가도 남음');
-  await person('B');assert.ok((await all()).every(x=>x.n===0),'다른 사람은 빈 그림');
-  await tap('.b[data-b="1"]');await rub();const b=(await ink()).h;await person('A');assert.deepEqual(await all(),A,'앞 사람 그림이 그대로');
-  await person('B');assert.equal((await all())[5].h,b,'둘째 사람 것도 남음');
-  console.log('ok 사람 바꾸기: 안 섞이고 안 덮임');
-
-  await cdp('Page.navigate',{url:'about:blank'});await until(`location.href==='about:blank'`);
-  await cdp('Page.navigate',{url:URL0+'&ttfake=20'});await until(`document.querySelector('.tt-veil')`);console.log('ok 20분 놀면 쉬어 가자고 함');
-  await go();await openPic(5);await until(`$('#sheetprint img').complete`);
-  await cdp('Emulation.setEmulatedMedia',{media:'print'});assert.ok(await js(`(()=>{const a=$('#sheetprint').getBoundingClientRect(),b=$('#sheetprint img').getBoundingClientRect();return a.width>0&&['left','top','right','bottom'].every(k=>Math.abs(a[k]-b[k])<2)})()`),'그림이 잘리지 않음');await cdp('Emulation.setEmulatedMedia',{media:''});
-  const pdf=Buffer.from((await cdp('Page.printToPDF',{preferCSSPageSize:true,printBackground:true})).data,'base64');
-  if(shots)fs.writeFileSync(path.join(shots,'인쇄.pdf'),pdf);const s=pdf.toString('latin1');
-  assert.equal(s.match(/\/Type\s*\/Page\b/g).length,1,'한 장');const[,pw,ph]=s.match(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)/);assert.ok(Math.abs(pw-595)<2&&Math.abs(ph-842)<2,'A4');
-  console.log('ok 인쇄: 옆으로 돌린 그림이 A4 한 장에');
-  assert.deepEqual(errors,[]);
-}finally{chrome.removeAllListeners('exit');chrome.kill();server.close();await wait(500);fs.rmSync(home,{recursive:true,force:true,maxRetries:5})}
-process.exit(); // 열린 연결이 남아 있어도 바로 끝냄
+const parts={
+  async 화면({js,shot,size,go,openPic,rub,tap,cdp,until}){
+    // 문·멈춤·도구·종이가 서로 겹치지 않고, 칠하는 화면은 모두 화면 안에 있는지
+    const layout=async(what,inside)=>assert.deepEqual(await js(`(()=>{const e=[...document.querySelectorAll('button,a,#paper')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'),bad=[];
+      const R=e.map(x=>x.getBoundingClientRect()),name=x=>x.id||x.getAttribute('aria-label');
+      if(!e.some(x=>x.className==='tt-home')||!e.some(x=>x.className==='tt-stop'))bad.push('문이나 멈춤이 없음');
+      R.forEach((a,i)=>{if(${inside}&&(a.left<-1||a.top<-1||a.right>innerWidth+1||a.bottom>innerHeight+1))bad.push(name(e[i])+' 화면 밖');
+        R.forEach((b,j)=>{if(j>i&&a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1)bad.push(name(e[i])+' × '+name(e[j]))})});return bad})()`),[],what);
+    for(const[w,h]of[[1180,820],[1133,670],[390,844]]){await size(w,h);await go();await wait(200);await layout(`고르기 ${w}`,false);await shot(`고르기-${w}`);await openPic(1);await wait(200);await layout(`칠하기 ${w}`,true);await shot(`칠하기-${w}`)}
+    for(const i of [1,2,3,4,5]){await size(1180,820);await go();await openPic(i);await rub();await tap('#back');for(const[w,h]of[[1180,820],[390,844]]){await size(w,h);await wait(150);await layout(`갤러리 ${i}장 ${w}`,i<3);await shot(`갤러리-${i}장-${w}`)}}
+    await size(1180,820);await go(URL0+'&ttfake=20');await until(`document.querySelector('.tt-veil')`);
+    await go();await openPic(5);await until(`$('#sheetprint img').complete`);
+    await cdp('Emulation.setEmulatedMedia',{media:'print'});assert.ok(await js(`(()=>{const a=$('#sheetprint').getBoundingClientRect(),b=$('#sheetprint img').getBoundingClientRect();return a.width>0&&['left','top','right','bottom'].every(k=>Math.abs(a[k]-b[k])<2)})()`),'그림이 잘리지 않음');await cdp('Emulation.setEmulatedMedia',{media:''});
+    const pdf=Buffer.from((await cdp('Page.printToPDF',{preferCSSPageSize:true,printBackground:true})).data,'base64');
+    if(shots)fs.writeFileSync(path.join(shots,'인쇄.pdf'),pdf);const s=pdf.toString('latin1');
+    assert.equal(s.match(/\/Type\s*\/Page\b/g).length,1,'한 장');const[,pw,ph]=s.match(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)/);assert.ok(Math.abs(pw-595)<2&&Math.abs(ph-842)<2,'A4');
+  },
+  async 칠하기({js,touch,tap,openPic,spot,rub,ink}){
+    await openPic(1);
+    for(const y of [.15,.35,.6,.7,.8,.93]){await rub(true,y);const k=await ink();assert.ok(k.n>50,'호랑이 칠해짐 '+y);assert.equal(k.cells.length,1,'호랑이 한 칸 안에만 '+y);await tap('#undo')}
+    // 그림과 칸이 짝인지: 칸이 바뀌는 자리에는 검은 선이 있어야 함
+    for(let i=1;i<=6;i++){const off=await js(`(async()=>{const a=mk().getContext('2d'),b=mk().getContext('2d');a.fillStyle='#fff';a.fillRect(0,0,W,H);a.drawImage(await load('art/l${i}.png'),0,0,W,H);b.drawImage(await load('art/c${i}.png'),0,0);
+      const l=a.getImageData(0,0,W,H).data,c=b.getImageData(0,0,W,H).data;let n=0,bad=0;for(let k=0;k<W*H-1;k++)if((k+1)%W&&(c[k*4]!==c[k*4+4]||c[k*4+1]!==c[k*4+5])){n++;if(Math.min(l[k*4],l[k*4+4])>128)bad++}return bad/n})()`);assert.ok(off<.02,i+'번 그림과 칸이 어긋남 '+off)}
+    await rub();const one=await ink();assert.equal(one.cells.length,1,'한 칸 안에만');
+    assert.ok(await js(`new Set(Array.from({length:960},(_,x)=>cells[448*W+120+x])).size>3`),'여러 칸을 지나가며 문질렀음');
+    await tap('#rub');await rub();await rub();assert.equal(await js(`paint.getImageData(0,0,W,H).data.filter((v,i)=>i%4===3&&v>40).length`),0,'지우개');
+    await tap('#undo');await tap('#undo');assert.equal((await ink()).h,one.h,'되돌리기');await tap('#rub');
+    const[cx,cy]=await spot(.5,.5);await touch('touchStart',[cx-50,cy]);await touch('touchStart',[cx-50,cy],[cx+50,cy]);
+    for(let i=1;i<=5;i++)await touch('touchMove',[cx-50-i*20,cy],[cx+50+i*20,cy]);await touch('touchEnd');
+    assert.ok(await js('view.s>2'),'확대');assert.equal((await ink()).h,one.h,'확대할 때는 안 칠해짐');
+  },
+  async '붓과 펜슬'({js,touch,pen,tap,openPic,spot,ink,thick}){
+    await openPic(3);const A=await spot(.05,.05),B=await spot(.12,.05); // 하늘
+    const near=(a,b,what)=>assert.ok(Math.abs(a-b)<=1.6,`${what}: ${a.toFixed(1)}pt (바라는 값 ${b})`);
+    const undo=async()=>{await tap('#undo');assert.equal((await ink()).n,0,'되돌리면 빈 종이')};
+    assert.equal(await js('brush'),1,'처음은 중간 붓');
+    for(const[b,w]of[[0,28],[1,12],[2,5]]){await tap(`.b[data-b="${b}"]`);await touch('touchStart',A);await touch('touchMove',B);await touch('touchEnd');near(await thick(),w,'붓 '+b);await undo()}
+    await tap('.b[data-b="0"]');
+    const draw=async p=>{await pen('Pressed',A,p);await pen('Moved',B,p);await pen('Released',B,0)};
+    for(const p of [0,.5]){await draw(p);near(await thick(),28,'힘을 모르는 펜 '+p);await undo()}
+    const w=[];for(const p of [.1,.4,1]){await draw(p);w.push(await thick());await undo()}
+    assert.ok(w[0]<w[1]-5&&w[1]<w[2]-5,'세게 누르면 굵어짐 '+w);
+    // 펜슬 뒤 5초 안: 손 하나는 안 칠하고 손가락 둘은 확대
+    await touch('touchStart',A);await touch('touchMove',B);await touch('touchEnd');assert.equal((await ink()).n,0,'펜슬을 쓰는 동안 손은 안 칠함');
+    const[cx,cy]=await spot(.5,.5);await touch('touchStart',[cx-50,cy]);await touch('touchStart',[cx-50,cy],[cx+50,cy]);await touch('touchMove',[cx-90,cy],[cx+90,cy]);await touch('touchEnd');
+    assert.ok(await js('view.s>1.5'),'펜슬을 쓰는 동안에도 확대');await js('fit()');
+    // 손바닥이 먼저: 5초가 지난 뒤 손이 칠하던 것은 펜슬이 닿는 순간 사라짐. 손바닥이 cancel로 끝난 바로 뒤도 같음
+    const ev=(t,type,id,x,extra='')=>js(`desk.dispatchEvent(new PointerEvent('pointer${t}',{pointerType:'${type}',pointerId:${id},clientX:${A[0]+x},clientY:${A[1]},pressure:.4,bubbles:true${extra}}))`);
+    for(const cancel of [false,true]){await js('penAt=-PEN_REST');await ev('down','touch',21,0);await ev('move','touch',21,60);assert.ok((await ink()).n>0,'5초 뒤에는 손으로 칠해짐');
+      if(cancel)await ev('cancel','touch',21,60);await ev('down','pen',22,200);await ev('up','pen',22,200);if(!cancel){await ev('move','touch',21,90);await ev('up','touch',21,90)}
+      assert.ok(await js(`(()=>{const d=paint.getImageData(0,0,W,H).data;let n=0,left=0;for(let i=0;i<W*H;i++)if(d[i*4+3]){n++;if(i%W<150)left++}return n>0&&left===0})()`),'손바닥 자국은 없고 펜슬만 남음');await undo()}
+  },
+  async 갤러리({cdp,js,shot,until,touch,go,tap,openPic,openMine,back,rested,spot,rub,ink,person}){
+    const count=()=>js(`document.querySelectorAll('#wall .sheet').length`);
+    // 여섯 장: 손을 떼자마자 나가도, 문지르는 중에 문을 눌러 나가도 남는지
+    await person('A');const A=[];
+    for(let i=1;i<=6;i++){await go();await openPic(i);await rub(i%2===1);if(i%2===0)await wait(100);A.push(await ink());assert.equal(A.at(-1).cells.length,1,i+'번 한 칸 안에만');
+      if(i%2===0)await touch('touchStart',await spot(.9,.5),await js(`(()=>{const r=$('.tt-home').getBoundingClientRect();return[r.x+30,r.y+30]})()`)); // 칠하던 손은 그대로, 다른 손가락이 문에 닿음
+      await cdp('Page.navigate',{url:'about:blank'});await until(`location.href==='about:blank'`);if(i%2===0)await touch('touchEnd').catch(()=>{})}
+    const all=async()=>{await go();await rested();assert.equal(await js('items.map(t=>t.pic+1).sort().join()'),'1,2,3,4,5,6');const o=[];for(let i=1;i<=6;i++){await openMine(7-i,i);o.push(await ink());await back()}return o};
+    assert.deepEqual(await all(),A,'여섯 장이 그대로');await shot('갤러리');
+    // 빈 새 종이는 안 남고, 칠했다가 모두 되돌린 새 종이도 안 남음
+    await openPic(1);await back();assert.equal(await count(),6);await openPic(1);await rub();await tap('#undo');await back();assert.equal(await count(),6,'빈 종이는 안 남음');
+    // 같은 그림 새 종이, 옛 그림 이어 칠하기
+    await openPic(1);assert.equal((await ink()).n,0,'새 종이는 비어 있음');await rub(true,.15);await back();assert.equal(await count(),7);
+    await openMine(7,1);assert.deepEqual(await ink(),A[0],'옛 호랑이가 그대로');await rub(true,.8);const more=await ink();await back();await rested();await go();await rested();assert.equal(await count(),7);
+    await openMine(1,1);assert.deepEqual(await ink(),more,'이어 칠한 것이 남음');
+    // 첫 판(그림마다 한 장, 사람/그림이름)에서 칠한 것이 갤러리로 옮겨짐
+    await js(`(async()=>{(await db).close();await new Promise(r=>indexedDB.deleteDatabase('kids-coloring').onsuccess=r);const d=await new Promise(ok=>{const r=indexedDB.open('kids-coloring',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>ok(r.result)});
+      paint.fillRect(9,9,99,99);const t=d.transaction('p','readwrite');t.objectStore('p').put(paint.getImageData(0,0,W,H),'A/2-이순신-장군');await new Promise(r=>t.oncomplete=r);d.close()})()`);
+    await go();await rested();assert.equal(await count(),1,'첫 판 그림이 옮겨짐');await openMine(1,2);assert.ok((await ink()).n>=99*99);await rub();await back();await rested();for(let i=0;i<3;i++){await openPic(i+1);await rub();await back();await shot('갤러리-'+(i+2))}
+    const kept=await count();
+    // 사람 바꾸기
+    await person('B');await go();assert.equal(await count(),0,'다른 사람은 빈 갤러리');await openPic(2);await rub();await back();await rested();
+    await person('A');await go();assert.equal(await count(),kept);await person('B');await go();assert.equal(await count(),1);
+  },
+  async '서른 장과 저장 실패'({cdp,js,until,go,openPic,openMine,back,rested,rub,ink}){
+    // 온통 칠한 그림 서른 장
+    await js(`(async()=>{const c=mk(),x=c.getContext('2d');for(let i=0;i<12;i++){x.fillStyle=pats[i];x.fillRect(i*100,0,100,H)}const png=await new Promise(r=>c.toBlob(r)),line=await load('art/l1.png');
+      for(let i=1;i<=30;i++)await store('readwrite',(l,a)=>a.put({id:i,pic:0,at:i,thumb:thumb(c,line),png},[me,i]))})()`);
+    const t0=Date.now();await go();await until(`document.querySelectorAll('#wall img').length===30&&[...document.querySelectorAll('#wall img')].every(i=>i.complete)`);const open=Date.now()-t0;
+    const{usage}=await cdp('Storage.getUsageAndQuota',{origin:root});console.log(`   서른 장: 목록까지 ${open}ms, 저장 공간 ${(usage/1e6).toFixed(0)}MB`);assert.ok(open<3000,'목록이 빠름');
+    // 저장 공간이 꽉 참: 옛 그림도 지금 그림도 잃지 않고, 자리가 나면 담김
+    await openMine(30,1);const old=await ink();await back();
+    await js(`{const P=IDBObjectStore.prototype;P.put0=P.put;P.put=function(...a){const q=this.put0(...a);this.transaction.abort();return q}}`); // 꽉 찬 저장 공간처럼 넣다가 통째로 물러남
+    await openPic(2);await rub();const now=await ink();await back();await wait(500);assert.ok(await js(`items.some(t=>t.raw)`),'아직 못 담음');
+    await openMine(1,2);assert.deepEqual(await ink(),now,'못 담아도 이어 칠할 수 있음');await back();
+    await openMine(31,1);assert.deepEqual(await ink(),old);await rub();await back();await wait(300);
+    assert.deepEqual(await js(`store('readonly',(l,a)=>a.count(mine()))`),30,'옛 그림 서른 장이 그대로');
+    await js(`IDBObjectStore.prototype.put=IDBObjectStore.prototype.put0`);await openPic(3);await back();await rested();await go();assert.equal(await js(`items.length`),31,'자리가 나면 담김');
+  },
+};
+const only=process.env.PART,t0=Date.now();
+const done=await Promise.allSettled(Object.entries(parts).filter(([k])=>!only||k===only).map(async([k,f])=>{await session(f).catch(e=>{console.log('안 됨',k,'\n',e.message,(e.stack.match(/check\.mjs:\d+/g)||[]).join(' '));throw e});console.log('ok',k)}));
+console.log(((Date.now()-t0)/1000).toFixed(0)+'초');process.exit(done.some(d=>d.status==='rejected')?1:0); // 열린 연결이 남아 있어도 바로 끝냄

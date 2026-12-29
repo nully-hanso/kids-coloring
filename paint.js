@@ -1,11 +1,11 @@
 const W=1200,H=896,$=s=>document.querySelector(s);
 const PICS=['1-기덕쿵-호랑이','2-이순신-장군','3-체스','4-타지마할','5-기차','6-요리'];
 const NAMES=['기덕쿵 호랑이','이순신 장군','체스','타지마할','기차','요리'];
-const COLORS=[['빨강','#E2463B'],['주황','#F28C2B'],['노랑','#F9D03F'],['연두','#A3CF52'],['초록','#3F9A58'],['하늘','#86CBEA'],['파랑','#2F6DBE'],['보라','#8560B5'],['분홍','#F295B4'],['살구','#F8CDA6'],['갈색','#935F3D'],['검정','#48484D']];
-const SIZE=[46,18]; // 화면 pt
+const COLORS=[['빨강','#E0352B'],['주황','#FF7F11'],['노랑','#FFD000'],['연두','#8FCB2E'],['초록','#1F8A4C'],['하늘','#5BBCEB'],['파랑','#1F5FC4'],['보라','#8B3FB0'],['분홍','#F5779F'],['살구','#FFC79A'],['갈색','#8A5230'],['검정','#2E2E33']];
+const SIZE=[28,12,5]; // 화면 pt
 const mk=(w=W,h=H)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const paint=$('#c').getContext('2d'),tmp=mk().getContext('2d'),mask=mk().getContext('2d');
-let cur=0,color=1,brush=0,erase=false,cells=null,maskId=0,undo=[],stroke=null,view={s:1,x:0,y:0},base=1,loading=0;
+let cur=0,color=1,brush=1,erase=false,cells=null,maskId=0,undo=[],stroke=null,view={s:1,x:0,y:0},base=1,loading=0,linePic=null;
 
 // 크레용 결: 같은 자리는 늘 같은 결이라 여러 번 문질러도 얼룩지지 않는다
 const pats=COLORS.map(([,hex])=>{
@@ -14,7 +14,7 @@ const pats=COLORS.map(([,hex])=>{
   const g=Array.from({length:256*256},rnd);
   for(let y=0;y<256;y++)for(let i=0;i<256;i++){
     const n=(g[y*256+i]+g[y*256+(i+1)%256]+g[((y+1)%256)*256+i]+g[((y+1)%256)*256+(i+2)%256])/4;
-    const t=Math.max(0,n-.5)*.62,k=(y*256+i)*4;for(let j=0;j<3;j++)d.data[k+j]=rgb[j]+(255-rgb[j])*t;d.data[k+3]=255}
+    const t=Math.max(0,n-.5)*.22,k=(y*256+i)*4;for(let j=0;j<3;j++)d.data[k+j]=rgb[j]+(255-rgb[j])*t;d.data[k+3]=255}
   x.putImageData(d,0,0);return paint.createPattern(c,'repeat')});
 
 function setMask(id){if(id===maskId)return;maskId=id;const d=mask.createImageData(W,H),a=d.data;
@@ -28,36 +28,68 @@ function line(x0,y0,x1,y1,w,er=erase,c=color){
   paint.globalCompositeOperation=er?'destination-out':'source-over';paint.drawImage(tmp.canvas,l,t,r-l,b-t,l,t,r-l,b-t);paint.globalCompositeOperation='source-over'}
 const load=src=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src=src});
 
-// 저장: tt.js는 localStorage만 사람마다 바꿔 끼우므로, 그림은 이름 앞에 사람을 붙여 나눈다
+// 저장: tt.js는 localStorage만 사람마다 바꿔 끼우므로, 그림은 열쇠 앞에 사람을 붙여 나눈다: [사람, 번호]
+// live = 칠하는 중인 그림의 점 그대로(약 4MB, 손을 뗄 때마다 바로). PNG로 줄이는 사이에 앱을 나가면 잃기 때문
+// art = 쉬는 그림(PNG와 작은 그림). 여기 담긴 것이 확인되는 한 번의 저장에서만 live를 지운다
 const person=()=>{try{return JSON.parse(localStorage.getItem('tt.profile')).id}catch{return''}};
-const me=person(),key=i=>`${me}/${PICS[i]}`;
-const openDb=()=>new Promise((ok,no)=>{const r=indexedDB.open('kids-coloring',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const me=person(),mine=()=>IDBKeyRange.bound([me],[me,[]]);
+function grow(r,old){const d=r.result,live=d.createObjectStore('live');d.createObjectStore('art');if(old!==1)return;
+  r.transaction.objectStore('p').openCursor().onsuccess=e=>{const c=e.target.result;if(!c)return d.deleteObjectStore('p'); // 첫 판에서 칠한 그림(사람/그림이름)을 옮김
+    const[who,name]=c.key.split('/'),pic=PICS.indexOf(name),id=pic+1;live.put({id,pic,at:id,raw:c.value},[who,id]);c.continue()}}
+const openDb=()=>new Promise((ok,no)=>{const r=indexedDB.open('kids-coloring',2);r.onupgradeneeded=e=>grow(r,e.oldVersion);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 let db=openDb();db.catch(()=>{});
 // iPad는 앱이 뒤에 오래 있으면 연결이 끊기기도 해서, 안 되면 한 번 새로 열어 다시 한다
-const store=(mode,f,again=true)=>db.then(d=>new Promise((ok,no)=>{const t=d.transaction('p',mode),q=f(t.objectStore('p'));t.oncomplete=()=>ok(q.result);t.onabort=()=>no(t.error);if(mode==='readwrite')t.commit?.()}))
+const store=(mode,f,again=true)=>db.then(d=>new Promise((ok,no)=>{const t=d.transaction(['live','art'],mode),q=f(t.objectStore('live'),t.objectStore('art'));t.oncomplete=()=>ok(q.result);t.onabort=()=>no(t.error);if(mode==='readwrite')t.commit?.()}))
   .catch(e=>{if(!again)throw e;db=openDb();return store(mode,f,false)});
-const kept=new Map; // 이번에 칠한 것: 저장이 안 될 때도 바로 보인다
-// PNG로 줄이면 그 사이에 앱을 나갈 때 잃으므로 점 그대로 바로 넣는다(한 장 약 4MB)
-const save=()=>{const i=cur;kept.set(i,paint.getImageData(0,0,W,H));store('readwrite',s=>s.put(kept.get(i),key(i))).catch(e=>console.warn('저장 못 함',e))};
-const saved=async i=>kept.get(i)||store('readonly',s=>s.get(key(i))).catch(()=>null);
+const oops=e=>console.warn('저장 못 함',e);
+const items=[]; // 내 그림: {id, pic, at, thumb, raw}. raw = 아직 art에 못 담은 점들(저장이 안 될 때도 여기 남아 바로 보인다)
+let item=null; // 지금 칠하는 그림. 새 종이는 처음 칠할 때 생긴다
+function save(){
+  if(!item){item={id:Math.max(Date.now(),...items.map(t=>t.id+1)),pic:cur};items.push(item);navigator.storage?.persist?.().catch(()=>{})}
+  const{id,pic}=item,at=item.at=Date.now(),raw=item.raw=paint.getImageData(0,0,W,H);
+  store('readwrite',l=>l.put({id,pic,at,raw},[me,id])).catch(oops)}
+const blank=d=>!new Uint32Array(d.data.buffer).some(v=>v);
+const still=d=>{const x=mk().getContext('2d');x.putImageData(d,0,0);return x.canvas};
+function thumb(c,l){const x=mk(W/2,H/2).getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(c,0,0,W/2,H/2);x.globalCompositeOperation='multiply';x.drawImage(l,0,0,W/2,H/2);return x.canvas.toDataURL('image/jpeg',.85)}
+const drop=t=>{items.splice(items.indexOf(t),1);store('readwrite',(l,a)=>{l.delete([me,t.id]);return a.delete([me,t.id])}).catch(oops)};
+async function pack(t){const{id,pic,at,thumb,raw}=t,png=await new Promise(ok=>still(raw).toBlob(ok));if(!png||t.raw!==raw||!items.includes(t))return; // 그 사이 더 칠했으면 다음에, 지웠으면 그만
+  await store('readwrite',(l,a)=>{const q=a.put({id,pic,at,thumb,png},[me,id]);l.delete([me,id]);return q});if(t.raw===raw)t.raw=null}
+async function packAll(){for(const t of items.filter(t=>t.raw&&t!==item))await pack(t).catch(oops)}
+async function begin(){
+  const[rest,live]=await Promise.all([store('readonly',(l,a)=>a.getAll(mine())),store('readonly',l=>l.getAll(mine()))]),lines=await Promise.all(live.map(v=>load(`art/l${v.pic+1}.png`)));
+  live.forEach((v,k)=>{v.empty=blank(v.raw);v.thumb=thumb(still(v.raw),lines[k])}); // 칠하다가 앱이 꺼진 그림. rest보다 새것
+  items.push(...live,...rest.filter(t=>!live.some(v=>v.id===t.id)).map(({id,pic,at,thumb})=>({id,pic,at,thumb})));
+  live.filter(v=>v.empty).forEach(drop)}
 const finish=()=>{if(stroke){stroke=null;save()}};
 addEventListener('tt:pause',finish);addEventListener('pagehide',finish);document.addEventListener('visibilitychange',finish);
 // iPad는 떠나는 순간(pagehide)에 시작한 저장을 버린다. 그래서 문에 손이 닿을 때 먼저 저장한다
 document.addEventListener('pointerdown',e=>{if(e.target.closest('.tt-home'))finish()},true);
 addEventListener('pageshow',e=>{if(e.persisted&&person()!==me)location.reload()}); // 뒤로 가기로 돌아왔는데 사람이 바뀌었으면
 
-async function open(i){
-  const n=++loading;cur=i;cells=null;undo=[];stroke=null;maskId=0;
+// i번 그림의 새 종이, 또는 칠하던 그림 t
+async function open(i,t=null){
+  const n=++loading,raw=t?.raw;cur=i;item=t;cells=null;undo=[];stroke=null;maskId=0;
   $('#pick').hidden=true;$('#draw').hidden=false;$('#line').src=$('#sheetprint img').src=`art/l${i+1}.png`;
   paint.clearRect(0,0,W,H);fit();state();
-  const [m,s]=await Promise.all([load(`art/c${i+1}.png`),saved(i)]);if(n!==loading)return;
-  const x=mk().getContext('2d',{willReadFrequently:true});x.drawImage(m,0,0);
-  const d=x.getImageData(0,0,W,H).data;cells=new Uint16Array(W*H);for(let k=0;k<cells.length;k++)cells[k]=d[k*4]*256+d[k*4+1];
-  if(s)paint.putImageData(s,0,0)}
-const cards=PICS.map((_,i)=>{const b=document.createElement('button'),c=mk(),l=new Image;b.className='sheet';b.setAttribute('aria-label',NAMES[i]);b.onclick=()=>open(i);
-  l.src=`art/l${i+1}.png`;l.alt='';b.append(c,l);$('#six').append(b);return c.getContext('2d')});
-const show=i=>saved(i).then(s=>s&&cards[i].putImageData(s,0,0));
-function pick(){loading++;$('#draw').hidden=true;$('#pick').hidden=false;show(cur)}
+  try{
+    const [m,l,s]=await Promise.all([load(`art/c${i+1}.png`),load(`art/l${i+1}.png`),t&&!raw&&store('readonly',(l,a)=>a.get([me,t.id])).then(v=>picture(v.png))]);if(n!==loading)return;
+    const x=mk().getContext('2d',{willReadFrequently:true});x.drawImage(m,0,0);
+    if(raw)paint.putImageData(raw,0,0);else if(s)paint.drawImage(s,0,0);
+    const d=x.getImageData(0,0,W,H).data,c=new Uint16Array(W*H);for(let k=0;k<c.length;k++)c[k]=d[k*4]*256+d[k*4+1];cells=c;linePic=l;
+  }catch(e){console.warn('그림을 못 엶',e);if(n===loading)pick()}} // 빈 종이로 열면 옛 그림을 덮게 되므로 돌아간다
+async function picture(b){const u=URL.createObjectURL(b);try{return await load(u)}finally{URL.revokeObjectURL(u)}}
+const el=(t,o={},...k)=>{const e=Object.assign(document.createElement(t),o);e.append(...k);return e};
+const button=(className,name,src,onclick)=>{const b=el('button',{className,onclick},el('img',{src,alt:''}));b.setAttribute('aria-label',name);return b};
+PICS.forEach((_,i)=>$('#pads').append(button('pad','새 종이, '+NAMES[i],`art/l${i+1}.png`,()=>open(i))));
+const PEG=c=>`<svg class="peg" viewBox="0 0 20 38"><path d="M4 2h12l1.5 14L16 36h-4.5L10 26 8.500 36H4L2.500 16z" fill="${c}" stroke="#26302D" stroke-width="1.8" stroke-linejoin="round"/><path d="M3 15.500h14" stroke="#26302D" stroke-width="1.8"/></svg>`;
+function list(){const all=items.filter(t=>t.thumb).sort((a,b)=>b.at-a.at),n=all.length,wide=innerWidth>innerHeight,wall=$('#wall');
+  $('#pick').classList.toggle('empty',!n);wall.classList.toggle('few',n<(wide?4:3));
+  wall.style.setProperty('--n',wide?(n<4?3:4):n<2?1:2);wall.style.setProperty('--w',wide?(n<4?'360px':'300px'):n<2?'300px':'100%');
+  wall.replaceChildren(...all.map(t=>{const h=el('div',{className:'hang'},button('sheet','이어 칠하기, '+NAMES[t.pic],t.thumb,()=>open(t.pic,t)));
+    h.style.setProperty('--r',[-.8,.6,-.3,.9,-.6][t.id%5]+'deg');h.insertAdjacentHTML('beforeend',PEG(COLORS[[0,2,5,4,8,1][t.id%6]][1]));return h}))}
+function pick(){loading++;finish();const t=item;item=null;
+  if(t?.raw&&cells){if(blank(t.raw))drop(t);else t.thumb=thumb($('#c'),linePic)}
+  $('#draw').hidden=true;$('#pick').hidden=false;list();$('#wall').scrollTop=0;packAll()}
 
 // 종이 놓기, 두 손가락 확대
 function apply(){const d=$('#desk'),w=W*base*view.s,h=H*base*view.s,lim=(v,p,q)=>q<=p?(p-q)/2:Math.min(12,Math.max(p-q-12,v));
@@ -69,29 +101,43 @@ const fingers=new Map;let pinch=null;const desk=$('#desk');
 const at=e=>{const r=desk.getBoundingClientRect();return[(e.clientX-r.left-view.x)/base/view.s,(e.clientY-r.top-view.y)/base/view.s]};
 const two=()=>{const[a,b]=[...fingers.values()],r=desk.getBoundingClientRect();return{d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2-r.left,y:(a.y+b.y)/2-r.top}};
 function back1(){const u=undo.pop();if(u)paint.putImageData(u,0,0);return u}
-desk.onpointerdown=e=>{if(e.button)return;try{desk.setPointerCapture(e.pointerId)}catch{}
-  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(fingers.size===2){if(stroke){back1();stroke=null}const t=two();pinch={...t,v:{...view}};return}
-  if(fingers.size>2||pinch||!cells)return;
-  const[x,y]=at(e);if(x<0||y<0||x>=W||y>=H)return;
+// 펜슬: 누르는 힘으로 굵기가 0.4~1.6배. 힘을 모르는 펜은 늘 0이나 0.5만 주므로 고른 굵기 그대로
+const PEN_REST=5000; // 펜슬이 떠나고 5초가 지나면 손가락 하나로도 다시 칠한다
+let penAt=-PEN_REST,palmAt=-PEN_REST,force=false;
+const width=e=>{const p=e.pressure,w=SIZE[brush]/base/view.s;if(e.pointerType!=='pen')return w;if(p&&p!==.5)force=true;
+  return p||!force?w*(p?.4+1.2*p:1):stroke?.w||w*.4};
+function start(e){const[x,y]=at(e);if(!cells||x<0||y<0||x>=W||y>=H)return;
   // shortcut: 되돌리기는 그림 전체를 12번까지 보관(한 장 약 4MB), 더 필요하면 칠한 부분만 보관
   undo.push(paint.getImageData(0,0,W,H));if(undo.length>12)undo.shift();
-  setMask(cells[(y|0)*W+(x|0)]);stroke={id:e.pointerId,x,y,w:SIZE[brush]/base/view.s};line(x,y,x,y,stroke.w);state()};
-desk.onpointermove=e=>{if(!fingers.has(e.pointerId))return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  setMask(cells[(y|0)*W+(x|0)]);const w=width(e);stroke={id:e.pointerId,pen:e.pointerType==='pen',x,y,w};line(x,y,x,y,w);state()}
+desk.onpointerdown=e=>{if(e.button)return;try{desk.setPointerCapture(e.pointerId)}catch{}
+  if(e.pointerType==='pen'){ // 손바닥이 먼저 낸 자국은 지운다. iPad가 손바닥을 스스로 거둔(cancel) 바로 뒤도 같다
+    if(stroke)back1();else if(e.timeStamp-palmAt<500&&back1())save();palmAt=-PEN_REST;stroke=pinch=null;penAt=e.timeStamp;return start(e)}
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(stroke?.pen)return;
+  if(fingers.size===2){if(stroke){back1();stroke=null}const t=two();pinch={...t,v:{...view}};return}
+  if(fingers.size>2||pinch||e.timeStamp-penAt<PEN_REST)return;start(e)};
+desk.onpointermove=e=>{if(e.pointerType==='pen')penAt=e.timeStamp;else if(!fingers.has(e.pointerId))return;else fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pinch){if(fingers.size<2)return;const t=two(),s=Math.min(5,Math.max(1,pinch.v.s*t.d/pinch.d)),k=s/pinch.v.s;view={s,x:t.x-(pinch.x-pinch.v.x)*k,y:t.y-(pinch.y-pinch.v.y)*k};apply();return}
   if(stroke?.id!==e.pointerId)return;
-  for(const p of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e]){const[x,y]=at(p);line(stroke.x,stroke.y,x,y,stroke.w);stroke.x=x;stroke.y=y}};
-desk.onpointerup=desk.onpointercancel=e=>{fingers.delete(e.pointerId);if(!fingers.size)pinch=null;if(stroke?.id===e.pointerId)finish();state()};
+  for(const p of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e]){const[x,y]=at(p),w=width(p);line(stroke.x,stroke.y,x,y,w);Object.assign(stroke,{x,y,w})}};
+desk.onpointerup=desk.onpointercancel=e=>{if(e.pointerType==='pen')penAt=e.timeStamp;fingers.delete(e.pointerId);if(!fingers.size)pinch=null;
+  if(stroke?.id===e.pointerId){if(e.type==='pointercancel'&&!stroke.pen)palmAt=e.timeStamp;finish()}state()};
 
-// 도구
-function scribble(c,i,w){const x=c.getContext('2d');x.clearRect(0,0,128,116);x.strokeStyle=pats[i];x.lineCap=x.lineJoin='round';x.lineWidth=w;x.beginPath();
-  w>20?[[24,36],[92,22],[24,62],[104,46],[32,90],[104,74]].forEach(([a,b],k)=>k?x.lineTo(a,b):x.moveTo(a,b)):0;x.stroke()}
-function dab(c,i,w){const x=c.getContext('2d');x.clearRect(0,0,128,116);x.strokeStyle=pats[i];x.lineCap='round';x.lineWidth=w;x.beginPath();x.moveTo(26,78);x.bezierCurveTo(48,18,74,100,102,38);x.stroke()}
-COLORS.forEach(([n],i)=>{const b=document.createElement('button'),c=mk(128,116);b.setAttribute('aria-label',n);b.append(c);scribble(c,i,32);b.onclick=()=>{color=i;erase=false;state()};$('#colors').append(b)});
+// 도구: 스티커처럼. 모두 진한 테를 두르고, 고른 것은 더 크고 흰 테와 진한 테를 한 겹 더 두른다
+const INK='#26302D',WHITE='#FFFFFF';
+function sticker(c,path,w,fill,on,big=1,small=big){const x=c.getContext('2d'),k=on?big:small;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);
+  x.setTransform(k,0,0,k,c.width/2,c.height/2);x.lineCap=x.lineJoin='round';
+  for(const[s,p]of on?[[INK,24],[WHITE,17],[INK,6],[fill,0]]:[[INK,6],[fill,0]]){x.strokeStyle=s;x.lineWidth=w+p/k;x.stroke(path)}}
+const BLOB=new Path2D('M-34-20 30-32-34 3 38-9-28 29 38 15'),RUB=new Path2D('M-17 15 17-15'),
+  SWISH=new Path2D('M-2-15C9-8-9 8 2 15');
+function rubber(c,on){sticker(c,RUB,38,'#F4F1EA',on,1,.88);const x=c.getContext('2d');x.lineCap='butt';x.strokeStyle='#F0869F';x.lineWidth=38;x.beginPath();x.moveTo(-17,15);x.lineTo(-3,2.6);x.stroke();
+  x.lineCap='round';x.beginPath();x.moveTo(-17,15);x.lineTo(-16,14.1);x.stroke();x.strokeStyle=INK;x.lineCap='butt';x.lineWidth=4;x.beginPath();x.moveTo(-15.6,-11.7);x.lineTo(9.6,16.9);x.stroke()}
+COLORS.forEach(([n],i)=>{const b=document.createElement('button'),c=mk(136,124);b.setAttribute('aria-label',n);b.append(c);b.onclick=()=>{color=i;erase=false;state()};$('#colors').append(b)});
 document.querySelectorAll('.b').forEach(b=>b.onclick=()=>{brush=+b.dataset.b;state()});
 $('#rub').onclick=()=>{erase=!erase;state()};$('#undo').onclick=()=>{if(back1())save();state()};
 $('#back').onclick=pick;$('#print').onclick=()=>print();
-function state(){[...$('#colors').children].forEach((b,i)=>b.setAttribute('aria-pressed',!erase&&i===color));
-  document.querySelectorAll('.b').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.b===brush);dab(b.firstChild,color,+b.dataset.b?12:38)});
-  $('#rub').setAttribute('aria-pressed',erase);$('#undo').style.opacity=undo.length?1:.42}
-state();PICS.forEach((_,i)=>show(i));
+function state(){[...$('#colors').children].forEach((b,i)=>{const on=!erase&&i===color;b.setAttribute('aria-pressed',on);sticker(b.firstChild,BLOB,30,COLORS[i][1],on,.95,.84)});
+  document.querySelectorAll('.b').forEach(b=>{const n=+b.dataset.b,on=n===brush;b.setAttribute('aria-pressed',on);sticker(b.firstChild,SWISH,SIZE[n]*2,erase?WHITE:COLORS[color][1],on)});
+  $('#rub').setAttribute('aria-pressed',erase);rubber($('#rub canvas'),erase);$('#undo').style.opacity=undo.length?1:.42}
+let ready=false;state();begin().catch(oops).then(()=>{ready=true;list();packAll()});
+addEventListener('resize',()=>$('#pick').hidden||list());
