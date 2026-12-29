@@ -23,7 +23,7 @@ try{
   const tap=async s=>{const[x,y]=await js(`(()=>{const r=document.querySelector(${JSON.stringify(s)}).getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()`);await touch('touchStart',[x,y]);await touch('touchEnd')};
   const openPic=async i=>{await tap(`#six button:nth-child(${i})`);await until(`cur===${i-1}&&cells&&!$('#draw').hidden`)};
   const spot=(x,y)=>js(`(()=>{const r=$('#paper').getBoundingClientRect();return[r.x+r.width*${x},r.y+r.height*${y}]})()`);
-  const rub=async(lift=true)=>{for(let i=0;i<=20;i++)await touch(i?'touchMove':'touchStart',await spot(.1+i*.04,.5));if(lift)await touch('touchEnd')};
+  const rub=async(lift=true,y=.5)=>{for(let i=0;i<=20;i++)await touch(i?'touchMove':'touchStart',await spot(.1+i*.04,y));if(lift)await touch('touchEnd')};
   // 칠한 점 수, 그 점들이 든 칸, 그림 전체 해시
   const ink=()=>js(`(()=>{const d=paint.getImageData(0,0,W,H).data,s=new Set;let n=0,h=0;for(let i=0;i<cells.length;i++){if(d[i*4+3]){n++;s.add(cells[i])}h=(h*31+d[i*4]+d[i*4+3])|0}return{n,cells:[...s],h}})()`);
   const person=id=>js(`localStorage.setItem('tt.profile',JSON.stringify({id:'${id}',name:'${id}',kind:'child',daily_minutes:40}))`);
@@ -39,7 +39,12 @@ try{
   for(const[w,h]of[[1180,820],[1133,670],[390,844]]){await size(w,h);await go();await wait(200);await layout(`고르기 ${w}`);await shot(`고르기-${w}`);await openPic(1);await wait(200);await layout(`칠하기 ${w}`);await shot(`칠하기-${w}`)}
   console.log('ok 화면: 문·멈춤·도구·종이가 안 겹침 (1180×820, 1133×670, 390×844)');
 
-  await size(1180,820);await go();await openPic(1);await rub();const one=await ink();
+  await size(1180,820);await go();await openPic(1);
+  for(const y of [.15,.35,.6,.7,.8,.93]){await rub(true,y);const k=await ink();assert.ok(k.n>50,'호랑이 칠해짐 '+y);assert.equal(k.cells.length,1,'호랑이 한 칸 안에만 '+y);await tap('#undo')}
+  // 그림과 칸이 짝인지: 칸이 바뀌는 자리에는 검은 선이 있어야 함
+  for(let i=1;i<=6;i++){const off=await js(`(async()=>{const a=mk().getContext('2d'),b=mk().getContext('2d');a.fillStyle='#fff';a.fillRect(0,0,W,H);a.drawImage(await load('art/l${i}.png'),0,0,W,H);b.drawImage(await load('art/c${i}.png'),0,0);
+    const l=a.getImageData(0,0,W,H).data,c=b.getImageData(0,0,W,H).data;let n=0,bad=0;for(let k=0;k<W*H-1;k++)if((k+1)%W&&(c[k*4]!==c[k*4+4]||c[k*4+1]!==c[k*4+5])){n++;if(Math.min(l[k*4],l[k*4+4])>128)bad++}return bad/n})()`);console.log('   그림과 칸',i,'어긋남',(off*100).toFixed(2)+'%');assert.ok(off<.02,i+'번 그림과 칸이 어긋남')}
+  await rub();const one=await ink();
   assert.ok(one.n>500,'칠해짐');assert.equal(one.cells.length,1,'한 칸 안에만');
   assert.ok(await js(`new Set(Array.from({length:960},(_,x)=>cells[448*W+120+x])).size>3`),'여러 칸을 지나가며 문질렀음');
   await tap('#rub');await rub();await rub();assert.ok((await ink()).n<one.n*.02,'지우개');
@@ -51,7 +56,7 @@ try{
 
   // 여섯 장: 손을 떼자마자 나가도, 문지르는 중에 나가도 남는지
   await person('A');const A=[];
-  for(let i=1;i<=6;i++){await go();await openPic(i);await rub(i%2===1);if(i%2===0)await wait(100);A.push(await ink());await cdp('Page.navigate',{url:'about:blank'});await until(`location.href==='about:blank'`);if(i%2===0)await touch('touchEnd').catch(()=>{})}
+  for(let i=1;i<=6;i++){await go();await openPic(i);await rub(i%2===1);if(i%2===0)await wait(100);A.push(await ink());assert.equal(A.at(-1).cells.length,1,i+'번 한 칸 안에만');await cdp('Page.navigate',{url:'about:blank'});await until(`location.href==='about:blank'`);if(i%2===0)await touch('touchEnd').catch(()=>{})}
   const all=async()=>{const o=[];for(let i=1;i<=6;i++){await go();await openPic(i);o.push(await ink())}return o};
   assert.deepEqual(await all(),A,'여섯 장이 그대로');
   await go();await until(`cards.every(c=>c.getImageData(0,0,W,H).data.some(v=>v))`);await shot('고르기-칠한것');
