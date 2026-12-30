@@ -37,7 +37,7 @@ const COME=.6;function tube(b,c){const n=K.indexOf(c),body=b.firstChild;let down
       if(down){if(!far)add(dt*(.06+.165*Math.min(1,Math.max(0,s)/1.2)))}else if(s>.2)return home()}requestAnimationFrame(tick)};
   b.addEventListener('pointerdown',e=>{if(e.button||down)return;e.preventDefault();if(e.isTrusted)b.setPointerCapture(e.pointerId);down=true;b.classList.add('hold');set({tool:'',ready:false});
     if(out){if(there)land();return}
-    out=true;there=false;busy=n;t0=last=performance.now();if(state.mixed||!lanes[n])room(n,lanes[n]?.lack||0);
+    out=true;there=false;busy=n;t0=last=performance.now();if(state.mixed||!lanes[n])room(n,lanes[n]?.lack||(TRIP&&!lanes[n]?.n?.5:0)); // 칠하다 온 접시에서는 놓여 있는 색 옆에 한 줄 짤 자리를 찾는다
     const s=$('#stage').getBoundingClientRect(),r=b.getBoundingClientRect();[fx,fy]=tall()?[r.x+r.width/2-s.x,r.y+2-s.y]:[r.x+2-s.x,r.y+r.height/2-s.y];[px,py]=to();b.classList.add('out');move();requestAnimationFrame(tick)});
   for(const k of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(k,()=>{down=false;b.classList.remove('hold');if(there)b.classList.remove('on')})}
 
@@ -90,4 +90,5 @@ function paint(){dish.draw(ctx);const g=goal(),sum=dish.sum,want=needs();
   $('#pair figcaption span').hidden=!state.goal;$('#go').hidden=!state.ready}
 // 지금 접시의 색. 가져가거나 접시를 비울 때 만든 색에 남는다(만들 색과 다르게 나온 접시를 비우는 것은 다시 하려는 것이라 남기지 않는다)
 const mixNow=()=>norm(Object.fromEntries(K.map((c,i)=>[c,dish.sum[i]>.004?dish.sum[i]:0]))),hit=()=>state.ready&&(!state.goal||made1(mixNow(),state.goal));
-const keepMix=()=>{if(hit()&&!$('#stage').classList.contains('lesson'))addMix(mixNow())};addEventListener('pagehide',keepMix);
+// 칠하다 온 접시가 들고 온 색 그대로면 새로 만든 것이 아니다
+const keepMix=()=>{if(!hit()||$('#stage').classList.contains('lesson'))return;const q=mixNow();if(TRIP?.q&&alike(q,TRIP.q))return;addMix(q);TRIP?.follow()};addEventListener('pagehide',keepMix);

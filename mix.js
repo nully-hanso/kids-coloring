@@ -35,6 +35,9 @@ function find(h){const to=seen(h),off=a=>Math.hypot(...eyes(light(a)).map((v,i)=
   const best=all.sort((a,b)=>a[0]-b[0]).slice(0,3).map(([d,a])=>{for(let s=.5;s>.002;){let moved=false;for(let i=0;i<5;i++)for(const v of[a[i]*(1+s)+s*.01,Math.max(0,a[i]*(1-s)-s*.01)]){const b=a.map((x,j)=>j===i?v:x);if(b.some(x=>x)){const e=off(b);if(e<d){d=e;a=b;moved=true}}}if(!moved)s/=2}return[d,a]}).sort((a,b)=>a[0]-b[0])[0][1];
   return norm(Object.fromEntries([...ORDER].map((c,i)=>[c,best[i]])))}
 
+// 칠하는 화면의 색 번호: 0~11은 옛 열두 색, 그 다음 튜브 다섯, 그 뒤로 만든 색(옛것부터)
+const PAN=17,TUBES=12;
+
 // 사람마다의 기록 yan.mix.<사람>. 그림처럼 열쇠에 사람을 붙인다. made = 만들 색마다 만든 횟수, once = 한 번 알려 준 것, mixes = 칠할 때 쓰는 만든 색(옛것부터)
 // 옛 판의 값은 지우지 않고 읽기만 한다: done = 마친 단계, at = [하던 단계, 장면], mine = 내 색 셋(새것부터), bowl = 접시의 색, open·dots·guided. OLD = 단계마다 [장면, 그때 만든 색]
 const OLD={1:[[2,'c10']],2:[[2,'c2'],[4,'c6']],3:[[2,'w4'],[4,'w8']],4:[[2,'c2'],[3,'c6'],[4,'c10']],5:[[2,'c1'],[3,'c3'],[4,'c5'],[5,'c7'],[6,'c9'],[7,'c11']],6:[[2,'brown'],[4,'apricot']],8:[[2,'skin1'],[4,'skin2']]};

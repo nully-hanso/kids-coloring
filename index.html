@@ -94,14 +94,15 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 #tools .pair>button:active,#colors button:active{transform:scale(.92)}
 #colors{display:grid;grid-template-columns:68px 68px;gap:4px}
 .pair{gap:4px}
-#colors canvas{width:68px;height:62px;object-fit:contain}#colors canvas{max-height:100%;display:block;margin:auto;object-fit:contain}
+/* 물감은 단추 칸보다 조금 넘치게 그린다: 고른 색의 테가 옆 칸과의 틈까지 쓴다. 누르는 자리는 칸 그대로 */
+#colors button,#mine button{display:grid;grid-template:100%/100%;place-items:center}#colors canvas{width:76px;height:calc(100% + 6px);object-fit:contain;display:block;margin:-3px -4px}
 .pair{display:flex}
 #brushes,#fix{gap:0}#tools #brushes button,#tools #fix button{width:46.6px}#brushes canvas,#fix canvas{width:46px;height:58px;max-height:100%;object-fit:contain;display:block;margin:auto}
 #brushes:not(:has([hidden])) button{width:35px!important}#brushes:not(:has([hidden])) canvas{margin:auto -5.5px}
 /* 만든 색: 많아지면 이 칸 안에서 민다. 아래에 고른 색의 레시피 */
-#mine{flex:0 1 auto;width:140px;min-height:0;display:grid;grid-template-columns:1fr 1fr;align-content:start;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:12px;mask:linear-gradient(#000 calc(100% - 12px),#0000)}#mine button{height:54px;transition:transform var(--tt-press) var(--tt-ease)}#mine button:active{transform:scale(.92)}
+#mine{flex:0 1 auto;width:140px;min-height:0;display:grid;grid-template-columns:1fr 1fr;align-content:start;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:12px;mask:linear-gradient(#000 calc(100% - 12px),#0000)}#mine button{height:66px;transition:transform var(--tt-press) var(--tt-ease)}#mine button:active{transform:scale(.92)}
 #ratio{flex:none;width:140px;height:36px;padding:4px 0}.bars{display:flex;align-items:flex-end;justify-content:center;gap:4px;height:100%}.bars i{width:12px;border-radius:3px;box-shadow:0 0 0 1px #827C75}
-#mine canvas{width:56px;height:54px;display:block;margin:auto}
+#mine canvas{width:70px;height:66px;display:block}
 #top{flex-wrap:wrap}
 /* 종이 그림자가 보이게 양옆 2px까지만 더 연다. 확대한 종이가 단추를 덮지 않는다 */
 #desk{position:relative;clip-path:inset(0 -2px);min-width:0;min-height:0;touch-action:none;margin:-12px -12px -12px 0}
@@ -115,9 +116,9 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
   #desk{order:1;margin:0 calc(var(--tt-s2)*-1)}
   #low{order:2;display:flex;flex-wrap:wrap;justify-content:space-around}
   #colors{order:-1;width:100%;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin-bottom:var(--tt-s2)}
-  #colors button,#colors canvas{width:100%}#colors canvas{height:auto;max-width:62px}
-  #mine{order:-1;width:0;flex:1 1 calc(100% - 100px);display:flex;gap:2px;margin-bottom:var(--tt-s2);padding:0 16px 0 0;mask:linear-gradient(90deg,#000 calc(100% - 16px),#0000)}#mine button{flex:0 0 56px}
-  #ratio{order:-1;width:84px;height:54px;margin-bottom:var(--tt-s2)}
+  #colors button{width:100%;height:min(96px,15.4vw)}#colors canvas{width:calc(100% + 4px);height:100%;margin:0 -2px}
+  #mine{order:-1;width:0;flex:1 1 calc(100% - 100px);display:flex;gap:2px;margin-bottom:var(--tt-s2);padding:0 16px 0 0;mask:linear-gradient(90deg,#000 calc(100% - 16px),#0000)}#mine button{flex:0 0 clamp(70px,10.4vw,90px);height:clamp(66px,9.8vw,84px)}#mine canvas{width:100%;height:100%;object-fit:contain}
+  #ratio{order:-1;width:84px;height:66px;margin-bottom:var(--tt-s2)}
 }
 @media (orientation:landscape){
 #low{display:contents}
@@ -159,7 +160,7 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
     <div id="top" class="pair" data-tt-bar><button id="back" aria-label="그림 고르기"><svg class="i"><use href="/kids-hub/shared/icons.svg#i-back"/></svg></button>
       <button id="print" aria-label="빈 그림 인쇄"><svg class="i"><use href="/kids-hub/shared/icons.svg#i-print"/></svg></button></div>
     <div id="low">
-      <div id="colors"><button id="mix" aria-label="색 섞으러 가기"><canvas width="136" height="124"></canvas></button></div><div id="mine"></div><div id="ratio"></div>
+      <div id="colors"><button id="mix" aria-label="색 섞으러 가기"><canvas width="152" height="140"></canvas></button></div><div id="mine"></div><div id="ratio"></div>
       <div class="pair" id="brushes"><button class="b" data-b="0" aria-label="굵은 붓"><canvas width="92" height="116"></canvas></button><button class="b" data-b="1" aria-label="중간 붓"><canvas width="92" height="116"></canvas></button><button class="b" data-b="2" aria-label="가는 붓"><canvas width="92" height="116"></canvas></button><button class="b" data-b="3" aria-label="점 붓"><canvas width="92" height="116"></canvas></button></div>
       <div class="pair" id="fix"><button id="rub" aria-label="지우개"><canvas width="92" height="116"></canvas></button><button id="sip" aria-label="스포이드"><canvas width="92" height="116"></canvas></button>
       <button id="undo" aria-label="되돌리기"><svg class="i" viewBox="0 0 24 24"><path d="M8.5 4.5 4 9l4.5 4.5M4 9h10a5.5 5.5 0 0 1 0 11H9"/></svg></button></div>

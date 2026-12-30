@@ -214,11 +214,12 @@ const rubber=(c,on)=>{const x=clean(c);if(got('rubber'))tool(x,IMG.rubber,76,72,
 // 스포이드: 유리관에 지금 붓의 색이 담겨 있다
 function dropper(c,on){const x=clean(c);if(!got('dropper'))return;const t=pad(1,268,324),l=(w,...p)=>{t.lineWidth=w;t.beginPath();p.forEach(q=>t.lineTo(...q));t.stroke()};t.drawImage(IMG.dropper,0,0);t.globalCompositeOperation='source-atop';t.lineCap='round';
   t.globalAlpha=.82;t.strokeStyle=COLORS[color][1];l(38,[50,262],[96,190]);l(20,[24,300],[50,262]);t.globalAlpha=.55;t.strokeStyle=WHITE;l(5,[46,250],[82,194]);tool(x,t.canvas,72,87,on)}
-const PAN=17,TUBES=12; // COLORS에서 열두 색 다음 자리: 튜브 다섯, 그 뒤로 만든 색(옛것부터)
 const choose=i=>{color=i;erase=sip=false;state()};
-const swatch=(i,box,w,h)=>{const b=btn('',COLORS[i][0],()=>choose(i),mk(w,h));b.dataset.c=i;$(box).prepend(b)};
-let mixes=[];function palette(){mixes=shelf.all.mixes;COLORS.length=pats.length=PAN;$('#mine').replaceChildren();mixes.forEach((q,k)=>{setColor(PAN+k,'만든 색 '+(mixes.length-k),hue(q));swatch(PAN+k,'#mine',112,108)})} // 새것이 맨 앞
-[...ORDER].map((c,k)=>[c,TUBES+k]).reverse().forEach(([c,i])=>{setColor(i,PAINTS[c],TUBE[c]);swatch(i,'#colors',136,124)});palette();color=TUBES+1;
+// 같은 물감을 이어서 두 번 누르면 그 색을 들고 섞으러 간다. 다른 색을 빨리 바꿔 누르는 것은 두 번이 아니다
+let hitAt=[-1,0];const pickUp=(i,t)=>{const two=hitAt[0]===i&&t-hitAt[1]<400;hitAt=[i,t];choose(i);if(two)toMix()};
+const swatch=(i,box,w,h)=>{const b=btn('',COLORS[i][0],e=>pickUp(i,e.timeStamp),mk(w,h));b.dataset.c=i;$(box).prepend(b)};
+let mixes=[];function palette(){mixes=shelf.all.mixes;COLORS.length=pats.length=PAN;$('#mine').replaceChildren();mixes.forEach((q,k)=>{setColor(PAN+k,'만든 색 '+(mixes.length-k),hue(q));swatch(PAN+k,'#mine',140,132)})} // 새것이 맨 앞
+[...ORDER].map((c,k)=>[c,TUBES+k]).reverse().forEach(([c,i])=>{setColor(i,PAINTS[c],TUBE[c]);swatch(i,'#colors',152,140)});palette();color=TUBES+1;
 // 되돌리기도 들고 다녀온다: 사람마다 한 벌, 앞뒤 그림에서 달라진 점들만. 그림 저장(kids-coloring)을 건드리지 않게 따로 둔다. 못 담아도 그림은 그대로라 그냥 간다
 const undoDb=(mode,f)=>new Promise((ok,no)=>{const r=indexedDB.open('kids-coloring-undo',1);r.onupgradeneeded=()=>r.result.createObjectStore('undo');r.onerror=()=>no(r.error);
   r.onsuccess=()=>{const d=r.result;try{const t=d.transaction('undo',mode),q=f(t.objectStore('undo'));t.oncomplete=()=>{d.close();ok(q.result)};t.onabort=()=>{d.close();no(t.error)}}catch(e){d.close();no(e)}}});
@@ -243,8 +244,8 @@ document.querySelectorAll('.b').forEach(b=>b.onclick=()=>{brush=+b.dataset.b;sip
 $('#rub').onclick=()=>{erase=!erase;sip=false;state()};$('#sip').onclick=()=>{sip=!sip;erase=false;state()};$('#undo').onclick=()=>{if(back1())save();state()};$('#mix').onclick=toMix;
 $('#back').onclick=pick;$('#print').onclick=()=>print();
 function state(){const free=!erase&&!sip; // 고른 도구 표시는 붓, 지우개, 스포이드 가운데 하나에만
-  for(const b of document.querySelectorAll('[data-c]')){const i=+b.dataset.c,on=free&&i===color,h=COLORS[i][1],m=i>=PAN,key=[h,on,got('dab','shine')].join();b.setAttribute('aria-pressed',on);if(b.key!==key){b.key=key;dab(b.firstChild,m?on?42:41:on?46:43,h,on)}} // 만든 색이 많아도 바뀐 것만 다시 그린다
-  const q=mixes[color-PAN];$('#ratio').innerHTML=q&&!q.hex?bars(q):'';if(got('rub','dish')){const x=clean($('#mix canvas'));tool(x,IMG.dish,120,120);x.drawImage(IMG.rub,-38,-38,76,76)}
+  for(const b of document.querySelectorAll('[data-c]')){const i=+b.dataset.c,on=free&&i===color,h=COLORS[i][1],m=i>=PAN,key=[h,on,got('dab','shine')].join();b.setAttribute('aria-pressed',on);if(b.key!==key){b.key=key;dab(b.firstChild,m?on?55:54:on?59:57,h,on)}} // 만든 색이 많아도 바뀐 것만 다시 그린다
+  const q=mixes[color-PAN];$('#ratio').innerHTML=q&&!q.hex?bars(q):'';if(got('rub','dish')){const x=clean($('#mix canvas'));tool(x,IMG.dish,132,132);x.drawImage(IMG.rub,-42,-42,84,84)}
   for(const b of document.querySelectorAll('.b')){const n=+b.dataset.b,on=free&&n===brush;b.setAttribute('aria-pressed',on);b.style.opacity=erase&&n!==brush?.4:1;brushOn(b.firstChild,n,erase?WHITE:COLORS[color][1],on)}
   $('#rub').setAttribute('aria-pressed',erase);rubber($('#rub canvas'),erase);$('#sip').setAttribute('aria-pressed',sip);dropper($('#sip canvas'),sip);$('#undo').style.opacity=undo.length?1:.42}
 // 첫 화면: 연습하기는 mix.html, 작품 그리기는 그림 여섯. 그림 여섯에서 뒤로 누르면 다시 여기로
