@@ -64,7 +64,7 @@ const SCENES={
   async t1(){clean();mine=null;yours();skip('건너뛰기','s2');await squeezeTurn('y','노랑을 꾹 눌러 봐.','노랑을 줄 끝까지 더 짜 봐.');await squeezeTurn('b','이번에는 파랑이야.','파랑을 줄 끝까지 더 짜 봐.');only();skip();await wait(500);mine=keep();await tell('잘 짰어!');return's2'},
   async s2(){show_();skip('시범 건너뛰기','t2');await mixDemo();return't2'},
   async t2(){if(mine)back(mine);else lines();yours();skip('건너뛰기','end');await mixTurn();only();skip();made[GREEN]=(made[GREEN]||0)+1;remember();await wait(700);await tell('네가 초록을 만들었어!');return'end'},
-  async end(){if(!even()){lines();await quick()}only($('#dish'));$('#dish').classList.add('still');set({tool:''});say('이제 뭐 할까?');const a=await ask(['칠하러 가기','다른 색 만들기']);a?colors():take()}};
+  async end(){if(!even()){lines();await quick()}only($('#dish'));$('#dish').classList.add('still');set({tool:''});if(BOOK.doing){say('네가 만든 초록으로 나뭇잎을 칠해 봐.');await ask(['칠하러 가기']);return take()}say('이제 뭐 할까?');const a=await ask(['칠하러 가기','다른 색 만들기']);a?colors():take()}};
 // 건너뛰어 온 접시는 이미 섞인 것으로 채운다
 async function quick(){const load=[0,0,0,0,0];let p=[-.6,0];for(let i=0;i<900&&!(i%60===59&&even());i++){const a=i*.2,q=[-.2+.36*Math.cos(i*.023),0].map((v,j)=>v+.26*(j?Math.sin(a):Math.cos(a)));dish.smear(...p,...q,load);p=q}dish.lay(...p,load);Object.assign(state,{rubbed:9,mixed:true,ready:true});show()}
 
@@ -75,12 +75,15 @@ function ask(names){stage.classList.add('asking');let got=null;$('#ask').replace
 
 // ── 혼자 만들 때: 그 일이 처음 생겼을 때 한 가지씩 ──
 const guard=f=>async(...a)=>{try{await f(...a)}catch(e){if(e!==STOP)throw e}};
-const idle=()=>!stage.classList.contains('lesson')&&!teach.classList.contains('talk')&&!stage.classList.contains('asking');
+const idle=()=>!stage.matches('.lesson,.asking,.shut')&&(coaching||!teach.classList.contains('talk'));
 const hint=async(el,text)=>{gen++;set({open:false});await tell(text);say('');stage.classList.remove('shut');ring(el)};
 const over=guard(async()=>{const g=goal();if(once.over||state.quiz||state.mixed||!idle())return;const p=need(g).map(c=>amount(c)/g[c]),base=Math.max(1,Math.min(...p));if(!need(g).some(c=>amount(c)-g[c]*base>.12))return;once.over=true;remember();await hint($('#spoon'),'많이 나왔네. 덜어내거나, 다른 물감을 더 짜면 돼.')});
 const mixed=guard(async()=>{if(!idle()||!state.goal||!hit()||state.done)return;state.done=true;made[state.goal]=(made[state.goal]||0)+1;remember();const all=Object.values(made).reduce((a,v)=>a+v,0);if(once.look||state.quiz||all<2)return;once.look=true;remember();await hint($('#look'),'섞은 양을 보면 레시피와 견줄 수 있어.')});
+// 연습장의 주황: 손 시범 없이 말로만 돕는다. 접시를 보고 지금 할 일을 한 문장으로. 다른 안내가 나오는 동안에는 비켜 선다
+let coaching=0;function coach(){clearInterval(coaching);coaching=setInterval(()=>{if(!stage.hidden&&stage.matches('.lesson,.asking,.shut'))return;if(stage.hidden||state.goal!=='c2')return coaching=void clearInterval(coaching);
+  const w=needs(),more=need(goal()).some(c=>w[K.indexOf(c)]-amount(c)>.06),s=hit()?'네가 만든 주황으로 귤을 칠해 봐.':more?'노랑과 빨강을 같은 양만큼 짜 봐.':'이제 문질러 봐.';if($('#say').textContent!==s)say(s)},150)}
 // 섞기 시작: 만들어 본 색이면 레시피를 볼지 아이가 고른다(고르기 전에는 가려 둔다). id가 없으면 내 마음대로
-const start=guard(async id=>{reset();most=PLATE;now='';state.goal=id;state.quiz=!!made[id];$('#pick').hidden=true;stage.hidden=false;fresh();if(!made[id])return;$('#dish').classList.add('still');say('이번엔 레시피 없이 해 볼래?');const a=await ask(['레시피 없이','레시피 보고']);$('#dish').classList.remove('still');if(a){state.quiz=false;fresh()}say('')});
+const start=guard(async id=>{reset();most=PLATE;now='';state.goal=id;state.quiz=!!made[id];screen('stage');fresh();const help=()=>{if(BOOK.doing&&id==='c2')coach()};if(!made[id])return help();$('#dish').classList.add('still');say('이번엔 레시피 없이 해 볼래?');const a=await ask(['레시피 없이','레시피 보고']);$('#dish').classList.remove('still');if(a){state.quiz=false;fresh()}say('');if(a)help()});
 // 튜브가 돌아간 뒤와 문지르던 손을 뗀 뒤에 살핀다
 document.querySelectorAll('#tubes button').forEach(b=>new MutationObserver(()=>{if(!b.classList.contains('out')&&!document.querySelector('#tubes .out'))over()}).observe(b,{attributes:true,attributeFilter:['class']}));
 for(const t of['pointerup','pointercancel'])$('#dish').addEventListener(t,()=>{if(state.tool==='rub')mixed()});

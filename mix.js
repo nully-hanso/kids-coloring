@@ -20,8 +20,11 @@ const WHEEL=['노랑','노란 주황','주황','빨간 주황','빨강','빨간 
 const mixOf=i=>{const[a,b]=['yr','rb','by'][i/4|0],n=i%4;return n?{[a]:4-n,[b]:n}:{[a]:4}},plus=(p,q)=>Object.fromEntries([...ORDER].map(c=>[c,(p[c]||0)+(q[c]||0)]).filter(e=>e[1]));
 const RECIPES={brown:['갈색',{r:2,y:2,b:1}],apricot:['살구색',{r:1,y:1,w:3}],skin1:['밝은 피부색',{r:1,y:1,w:8}],skin2:['짙은 피부색',{r:1.3,y:1,b:.4}]};
 WHEEL.forEach((n,i)=>{if(i%4)RECIPES['c'+i]=[n,mixOf(i)];RECIPES['w'+i]=[n+'에 하양',plus(mixOf(i),{w:4})];RECIPES['k'+i]=[n+'에 검정',plus(mixOf(i),{k:4})];if(i<6)RECIPES['m'+i]=[n+'에 '+WHEEL[i+6],plus(mixOf(i),mixOf(i+6))]});
-// 만든 색으로 치는 때: 모든 만들 색 가운데 그 색에 가장 가까울 때
-const made1=(q,id)=>{const d=far(q,RECIPES[id][1]);return Object.values(RECIPES).every(r=>far(q,r[1])>=d)};
+// 연습장의 열 색(차례대로). 앞의 색 모음에 없는 여섯은 여기서 더한다
+const BOOK10=['c10','c2','c6','yy','pp','sk','nv','apricot','lv','mt'],ADDED={yy:['연두',{y:5,b:1}],pp:['분홍',{r:1,w:2}],sk:['하늘색',{b:1,w:2}],nv:['남색',{b:1,k:2}],lv:['연보라',{r:2,b:1,w:6}],mt:['민트색',{y:1,b:3,w:8}]};
+const WIDE43=Object.keys(RECIPES);Object.assign(RECIPES,ADDED);
+// 만든 색으로 치는 때: 견줄 색들 가운데 그 색에 가장 가까울 때. 색 모음의 색은 색 모음끼리, 연습장에만 있는 색은 연습장의 열 색과 튜브 다섯끼리 견준다
+const made1=(q,id)=>{const d=far(q,RECIPES[id][1]);return ADDED[id]?BOOK10.every(o=>far(q,RECIPES[o][1])>=d)&&[...ORDER].every(c=>far(q,{[c]:1})>=d):WIDE43.every(o=>far(q,RECIPES[o][1])>=d)};
 const hue=q=>q.hex||blend(q); // hex = 스포이드로 집은 색 그대로(물감으로 똑같이 낼 수 없는 색). 양은 가장 가까운 것
 // 레시피를 작게: 물감마다 막대 하나
 const bars=q=>{const l=[...ORDER].filter(c=>q[c]>.004),m=Math.max(...l.map(c=>q[c]));return`<span class="bars">${l.map(c=>`<i style="height:${Math.max(9,q[c]/m*100)}%;background:${TUBE[c]}"></i>`).join('')}</span>`};

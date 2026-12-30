@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<title>얀의 물감</title><link rel="icon" href="icon-180.png"><link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet"><link rel="stylesheet" href="/kids-hub/shared/tt.css"><link rel="stylesheet" href="mixing.css">
+<title>얀의 물감</title><link rel="icon" href="icon-180.png"><link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet"><link rel="stylesheet" href="/kids-hub/shared/tt.css"><link rel="stylesheet" href="mixing.css"><link rel="stylesheet" href="book.css">
 <script src="/kids-hub/shared/tt.js"></script></head><body>
 <header id="bar" data-tt-bar="stay"><button aria-label="뒤로" id="out"><svg class="i"><use href="/kids-hub/shared/icons.svg#i-back"/></svg></button></header>
+<main id="book" hidden><button id="all" class="sign">모든 색 보기</button><div id="sheet"><div id="grid"></div></div></main>
 <main id="pick" hidden><div id="wheel"></div><div id="own"><div id="extra"></div><button id="free" class="sign">내 마음대로 섞기</button></div></main>
 <main id="stage" hidden>
   <section id="side">
@@ -23,5 +24,15 @@
   <img id="ladle" src="img/spoon.png" alt="">
   <button id="go" class="sign" hidden>칠하러 가기</button>
 </main>
-<script src="mix.js"></script><script src="dish.js"></script><script src="mixing.js"></script><script src="lesson.js"></script><script src="colors.js"></script><script src="music.js"></script>
+<main id="color" hidden>
+  <div id="desk"><div id="page"></div></div>
+  <div id="kit">
+    <div id="mineone" role="img"><canvas width="172" height="172"></canvas><span></span></div>
+    <button class="b" data-b="0" aria-label="굵은 붓"><canvas width="92" height="116"></canvas></button><button class="b" data-b="1" aria-label="중간 붓"><canvas width="92" height="116"></canvas></button><button class="b" data-b="2" aria-label="가는 붓"><canvas width="92" height="116"></canvas></button>
+    <button id="wipe" aria-label="지우개"><canvas width="92" height="116"></canvas></button>
+  </div>
+  <button id="undo" aria-label="되돌리기"><svg viewBox="0 0 24 24"><path d="M8.5 4.5 4 9l4.5 4.5M4 9h10a5.5 5.5 0 0 1 0 11H9"/></svg></button>
+  <button id="keep" class="sign" hidden>연습장에 남기기</button>
+</main>
+<script src="mix.js"></script><script src="dish.js"></script><script src="mixing.js"></script><script src="lesson.js"></script><script src="areas.js"></script><script src="book.js"></script><script src="colors.js"></script><script src="music.js"></script>
 </body></html>
