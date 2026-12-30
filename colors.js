@@ -25,7 +25,7 @@ const TRIP=(()=>{const p=new URLSearchParams(location.search);if(!p.has('at'))re
   // 튜브 색은 짠 줄로, 만든 색은 섞인 채로. 한 번도 안 섞어 본 사람에게만 할 일을 한마디로
   function open(){document.body.classList.add('trip');picture().catch(e=>console.warn('그림을 못 읽음',e));reset();most=PLATE;state.goal=null;state.quiz=false;screen('stage');fresh();
     if(q&&c<PAN)put(c-TUBES,.3);else if(q){dish.pool([...ORDER].map(k=>q[k]||0),.4);state.mixed=true}show();
-    if(!once.start&&!Object.keys(made).length&&!shelf.all.mixes.some(m=>!m.hex))guard(hint)(null,'물감을 더 짜서 문질러 봐.')}
+    if(!once.start&&!Object.keys(made).length&&!shelf.all.mixes.some(m=>!m.hex)){say('물감을 더 짜서 문질러 봐.');stage.addEventListener('pointerdown',()=>say(''),{once:true})}}
   return{q,follow,open}})();
 // 글씨체가 늦게 바뀌어 보이지 않게 받아 온 뒤 연다. 못 받아도 1초면 연다
 // 연습하기로 오면 연습장, 칠하던 그림에서 섞으러 오면 접시
