@@ -1,0 +1,49 @@
+/* 연습장과 그 그림을 칠하는 화면. 섞는 화면의 모습은 mixing.css */
+#undo svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.pic{position:relative;display:block;aspect-ratio:1000/860}.pic>*{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+/* 연습장: 스프링으로 묶은 종이 한 장에 그림 열 장 */
+#book{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;padding:calc(var(--top) + 76px) 24px 10px;gap:8px}
+#all{width:176px;position:absolute;right:20px;top:calc(var(--top) + 2px)}
+#sheet{position:relative;flex:1;min-height:0;width:min(100%,1240px);background:#FFFDF7;border-radius:5px 5px 10px 10px;padding:34px 18px 14px;box-shadow:0 1px 2px #4b3a2455,0 5px 0 -1px #F4EFE3,0 6px 2px -1px #4b3a2440,0 10px 0 -2px #EFE8DA,0 11px 3px -2px #4b3a2440,0 20px 26px #4b3a2440}
+#sheet:before{content:"";position:absolute;left:18px;right:18px;top:-15px;height:40px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='38' height='40'%3E%3Ccircle cx='19' cy='29' r='5.500' fill='%23CFC4B0'/%3E%3Ccircle cx='19' cy='30' r='4.500' fill='%23A99C86'/%3E%3Cpath d='M16 29C11 14 13 4 19 4s8 10 3 25' fill='none' stroke='%236E6A66' stroke-width='4.500' stroke-linecap='round'/%3E%3Cpath d='M15 24C12 13 14 5.500 18 5' fill='none' stroke='%23F2F0EC' stroke-width='1.500' stroke-linecap='round'/%3E%3C/svg%3E") 0 0/38px 40px round no-repeat;background-repeat:round no-repeat}
+#grid{height:100%;display:grid;grid-template:repeat(2,minmax(0,1fr))/repeat(5,minmax(0,1fr));gap:4px 10px}
+.one{position:relative;min-width:0;min-height:0;container-type:size;display:grid;place-items:center;border-radius:20px;touch-action:manipulation}
+.one>div{position:relative;width:min(94cqw,calc((100cqh - 46px)*1.163));transition:transform var(--tt-press) var(--tt-ease)}.one:active>div{transform:scale(.97)}
+.tag{position:relative;height:44px;display:flex;align-items:center;justify-content:center;gap:8px;font:400 20px/1 var(--tt-ko);color:#43230F;white-space:nowrap}
+.tag u{flex:none;width:30px;height:30px;border-radius:50%;background:url(img/shine.png) center/100%,var(--c);box-shadow:0 2px 3px #4b3a2455}.tag em{font-style:normal;padding-top:.11em}
+.tag .bars{height:26px}
+/* 다음 그림 하나: 종이에 볕이 든 것처럼 따뜻해지고 천천히 숨 쉰다 */
+.next>div:before{content:"";position:absolute;inset:-9% -9% -4%;border-radius:50%;background:radial-gradient(closest-side,#FFE08AD9,#FFE9AE99 55%,#FFF3D000);animation:warm 3.2s ease-in-out infinite}
+.one.next .pic{animation:breathe 3.2s ease-in-out infinite}
+@keyframes warm{50%{opacity:.62}}@keyframes breathe{50%{transform:scale(1.035)}}
+
+/* 칠하기: 그림 한 장만 크게. 오른손은 연장이 오른쪽, 왼손은 왼쪽. 되돌리기는 그리는 손의 반대쪽 */
+#color{position:relative;flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr)/72px minmax(0,1fr) 196px;gap:14px;padding:var(--top) 16px 24px 14px}
+#desk{grid-area:1/2;min-width:0;min-height:0;container-type:size;display:grid;place-items:center;touch-action:none}
+#page{position:relative;background:#FFFDF7;border-radius:4px;width:min(100cqw,calc(100cqh*1.163));box-shadow:0 2px 3px #4b3a2430,0 10px 22px #4b3a2440;touch-action:none}
+#kit{grid-area:1/3;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:0;--kit:290px}
+#kit canvas{display:block;width:100%;height:100%;object-fit:contain}
+#kit button{width:84px;height:min(92px,calc((100dvh - var(--top) - var(--kit))/4))}#kit button:active{transform:scale(.94)}
+#mineone{width:100px;display:grid;justify-items:center;gap:2px;margin-bottom:10px}#mineone canvas{width:96px;height:96px}#mineone .bars{height:34px;gap:4px}#mineone .bars i{width:12px;border-radius:3px}
+#undo{grid-area:1/1;align-self:center;justify-self:center;width:68px;height:68px;padding:2px;background:url(img/stone.png) center/contain no-repeat;color:#7A4527;filter:drop-shadow(0 3px 3px #4b3a2455)}#undo svg{width:32px;height:32px;display:block;margin:auto}
+/* 오른손 가로: 문, 멈춤, 뒤로를 세로로 세워 그림을 덮지 않게(칠하기 화면과 같다). 왼손은 연장 위에 한 줄 */
+@media(orientation:landscape){body:not(.lefty)[data-at=color] #bar,body:not(.lefty)[data-at=color] #bar .tt-bar-btns{flex-direction:column}}
+#keep{position:absolute;right:14px;bottom:20px;z-index:3;width:196px;animation:come .35s var(--tt-ease) both}@keyframes come{from{opacity:0;translate:0 16px}}
+.lefty #color{grid-template-columns:214px minmax(0,1fr) 72px;padding:var(--top) 14px 24px 14px}.lefty #kit{grid-area:1/1;padding-top:76px;--kit:366px}.lefty #undo{grid-area:1/3}.lefty #keep{right:auto;left:14px}
+.fly{position:fixed;z-index:20;margin:0;transform-origin:0 0;pointer-events:none;background:#FFFDF7;box-shadow:0 10px 22px #4b3a2440;transition:transform .7s cubic-bezier(.4,0,.2,1),box-shadow .7s,background .7s}
+@media(orientation:portrait){
+  #book{padding:calc(var(--top) + 76px) 16px 8px}#grid{grid-template:repeat(5,minmax(0,1fr))/repeat(2,minmax(0,1fr));gap:4px 12px}
+  #color,.lefty #color{grid-template:minmax(0,1fr) auto/minmax(0,1fr);padding:calc(var(--top) + 76px) 14px 96px;gap:16px}#desk{grid-area:1/1}
+  #kit,.lefty #kit{grid-area:2/1;flex-direction:row;justify-content:center;gap:min(18px,2vw);padding:0}.lefty #kit{flex-direction:row-reverse}#kit button{width:min(84px,15vw);height:min(96px,18vw)}
+  #mineone{width:auto;grid-auto-flow:column;align-items:center;gap:8px;margin:0}#mineone canvas{width:min(96px,18vw);height:min(96px,18vw)}
+  #undo,.lefty #undo{grid-area:auto;position:absolute;right:14px;top:var(--top)}
+  #keep,.lefty #keep{left:50%;right:auto;margin-left:-98px;bottom:14px}
+}
+@media(max-width:600px){:is([data-at=book],[data-at=color]) #bar button,#undo{width:56px;height:56px}#all{width:140px;font-size:17px;top:calc(var(--top) + 4px)}#book{padding:calc(var(--top) + 66px) 10px 4px}#sheet{padding:28px 6px 8px}.tag{height:32px;font-size:16px;gap:6px}.tag u{width:22px;height:22px}.tag .bars{height:20px}.one>div{width:min(90cqw,calc((100cqh - 34px)*1.163))}}
+@media(max-height:480px){#book{padding:14px 12px 2px 82px;gap:2px}#all{top:auto;right:auto}#sheet{padding:24px 8px 4px;width:100%}.tag{height:26px;font-size:15px;gap:6px}.tag u{width:20px;height:20px}.tag .bars{height:17px}.tag .bars i{width:5px}.one>div{width:min(90cqw,calc((100cqh - 28px)*1.163))}
+  :is([data-at=book],[data-at=color]) #bar,:is([data-at=book],[data-at=color]) #bar .tt-bar-btns{flex-direction:column!important}:is([data-at=book],[data-at=color]) #bar button,#undo{width:56px;height:56px}
+  #all{font-size:13px;line-height:1.15;width:78px;height:54px;aspect-ratio:auto;white-space:normal;word-break:keep-all;padding:0 14px;left:2px;bottom:12px}
+  #color{padding:14px 12px 12px;grid-template-columns:64px minmax(0,1fr) 150px}.lefty #color{padding:14px 12px 12px;grid-template-columns:222px minmax(0,1fr) 64px}#kit,.lefty #kit{display:grid;grid-template-columns:1fr 1fr;align-content:start;justify-items:center;gap:4px;padding:0}.lefty #kit{padding-left:72px}#undo,.lefty #undo{align-self:end}
+  #mineone{grid-column:1/3;grid-auto-flow:column;align-items:center;width:auto;margin:0}#mineone canvas{width:64px;height:64px}#kit button{width:64px;height:72px}#keep{width:150px;font-size:16px;bottom:10px}.lefty #keep{left:84px}}
+@media(prefers-reduced-motion:reduce){.next>div:before,.one.next .pic,#keep{animation:none}.fly{transition:none}}
