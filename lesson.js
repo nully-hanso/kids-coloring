@@ -64,7 +64,7 @@ const SCENES={
   async t1(){clean();mine=null;yours();skip('건너뛰기','s2');await squeezeTurn('y','노랑을 꾹 눌러 봐.','노랑을 줄 끝까지 더 짜 봐.');await squeezeTurn('b','이번에는 파랑이야.','파랑을 줄 끝까지 더 짜 봐.');only();skip();await wait(500);mine=keep();await tell('잘 짰어!');return's2'},
   async s2(){show_();skip('시범 건너뛰기','t2');await mixDemo();return't2'},
   async t2(){if(mine)back(mine);else lines();yours();skip('건너뛰기','end');await mixTurn();only();skip();made[GREEN]=(made[GREEN]||0)+1;remember();await wait(700);await tell('네가 초록을 만들었어!');return'end'},
-  async end(){if(!even()){lines();await quick()}only($('#dish'));$('#dish').classList.add('still');set({tool:''});if(BOOK.doing){say('네가 만든 초록으로 나뭇잎을 칠해 봐.');await ask(['칠하러 가기']);return take()}say('이제 뭐 할까?');const a=await ask(['칠하러 가기','다른 색 만들기']);a?colors():take()}};
+  async end(){if(!even()){lines();await quick()}only($('#dish'));$('#dish').classList.add('still');set({tool:''});say('네가 만든 초록으로 나뭇잎을 칠해 봐.');await ask(['칠하러 가기']);take()}};
 // 건너뛰어 온 접시는 이미 섞인 것으로 채운다
 async function quick(){const load=[0,0,0,0,0];let p=[-.6,0];for(let i=0;i<900&&!(i%60===59&&even());i++){const a=i*.2,q=[-.2+.36*Math.cos(i*.023),0].map((v,j)=>v+.26*(j?Math.sin(a):Math.cos(a)));dish.smear(...p,...q,load);p=q}dish.lay(...p,load);Object.assign(state,{rubbed:9,mixed:true,ready:true});show()}
 
@@ -91,6 +91,6 @@ for(const t of['pointerup','pointercancel'])$('#dish').addEventListener(t,()=>{i
 stage.addEventListener('pointerdown',()=>{if(ringed&&!stage.classList.contains('lesson')&&!stage.classList.contains('shut'))ring()},true);
 
 // 선생님을 누르면 다시 보기: 시범은 다른 접시에서 하고, 하던 접시는 그대로 돌려놓는다
-$('#sir').onclick=guard(async()=>{if(!idle())return;reset();set({open:false});say('무엇을 다시 볼까?');const list=[['짜기',squeezeDemo],['섞기',mixDemo]];if(once.over)list.push(['덜어내기',()=>hint($('#spoon'),'많이 나오면 덜어내거나, 다른 물감을 더 짜면 돼.')]);if(once.look)list.push(['섞은 양',()=>hint($('#look'),'섞은 양을 보면 레시피와 견줄 수 있어.')]);
+$('#sir').onclick=guard(async()=>{if(!idle())return;reset();set({open:false});say('무엇을 다시 볼까?');const list=[['짜기',squeezeDemo],['섞기',mixDemo]];if(once.over)list.push(['덜어내기',()=>hint($('#spoon'),'많이 나오면 덜어내거나, 다른 물감을 더 짜면 돼.')]);if(once.look&&!TRIP)list.push(['섞은 양',()=>hint($('#look'),'섞은 양을 보면 레시피와 견줄 수 있어.')]);
   const k=keep(),i=await ask([...list.map(v=>v[0]),'그만 보기']);if(!list[i])return say('');if(i>1)return list[i][1]();stage.classList.add('lesson');const end=()=>{reset();back(k)};skip('그만 보기');$('#skip').onclick=end;await list[i][1]();end()});
 

@@ -18,15 +18,15 @@ body{padding-bottom:env(safe-area-inset-bottom,0px)}
 #wheel,#own{--d:min(calc(100cqh - var(--top) - 18px),calc(100cqw - 480px),760px)}
 #wheel{position:absolute;left:50%;top:calc(50% + var(--top)/2);width:var(--d);aspect-ratio:1;translate:-50% -50%}
 #wheel:before{content:"";position:absolute;inset:0;background:url(img/dish.webp) center/100%;filter:drop-shadow(0 10px 12px #4b3a2440)}
-.dab{position:relative;width:calc(var(--d)*.115);aspect-ratio:1;border-radius:50%;background:url(img/shine.png) center/100%,var(--c);box-shadow:0 3px 5px #4b3a2455;transition:transform var(--tt-press) var(--tt-ease)}.dab:active{transform:scale(.93)}
+.dab{position:relative;width:calc(var(--d)*.135);aspect-ratio:1;border-radius:50%;background:url(img/shine.png) center/100%,var(--c);box-shadow:0 3px 5px #4b3a2455;transition:transform var(--tt-press) var(--tt-ease)}.dab:active{transform:scale(.93)}
 #wheel .dab{position:absolute;left:calc(50% + var(--x)*1%);top:calc(50% + var(--y)*1%);translate:-50% -50%}
 .dab[aria-pressed=true]{box-shadow:0 0 0 4px #fff,0 0 0 7px #6B3F1D}
-#fan .dab{width:calc(var(--d)*.13);animation:open .32s var(--tt-ease) both}@keyframes open{from{translate:calc(-50% - var(--x)*var(--d)*.01) calc(-50% - var(--y)*var(--d)*.01);scale:.4;opacity:0}}
+#fan .dab{width:calc(var(--d)*.14);animation:open .32s var(--tt-ease) both}@keyframes open{from{translate:calc(-50% - var(--x)*var(--d)*.01) calc(-50% - var(--y)*var(--d)*.01);scale:.4;opacity:0}}
 .bars{display:flex;align-items:flex-end;justify-content:center;gap:2px;height:20px}.bars i{width:7px;border-radius:2px;box-shadow:0 0 0 1px #827C75}
 .dab .bars{position:absolute;left:50%;top:100%;translate:-50% -50%;gap:3px;height:calc(var(--d)*.038)}.dab .bars i{width:calc(var(--d)*.0125);box-shadow:0 0 0 1px #fff,0 0 0 2px #6b3f1d8c}
 #wheel>.dab .bars{left:calc(50% - var(--x)*1.55%);top:calc(50% - var(--y)*1.55%)}
-#own{position:absolute;right:26px;top:var(--top);bottom:18px;width:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--d)*.05)}
-#extra{display:grid;grid-template-columns:auto auto;gap:calc(var(--d)*.07) calc(var(--d)*.04)}#free{width:180px;margin-top:10px}
+#own{position:absolute;right:20px;top:var(--top);bottom:18px;width:210px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--d)*.05)}
+#extra{display:grid;grid-template-columns:auto auto;gap:calc(var(--d)*.06) calc(var(--d)*.025)}#free{width:180px;margin-top:10px}
 
 #stage{position:relative;flex:1;min-height:0;container-type:size}
 #side,#mid,#tubes,#tools{position:absolute}
@@ -119,3 +119,12 @@ figcaption{display:flex;justify-content:space-around;padding-top:6px;color:#4323
 /* 눕힌 휴대폰: 선생님은 두 색 동그라미 아래 왼쪽 칸 전체를 쓴다 */
 @media(max-height:480px){#know{position:relative}#recipe{position:static}#teach,.lesson #teach,#teach.talk{top:calc(var(--L)*.44 + 26px)}}
 @media(prefers-reduced-motion:reduce){#fan .dab,#ring,.next #say:before{animation:none}}
+
+/* ── 칠하다가 섞으러 왔을 때 ── 만들 색도 견줄 것도 없다. 그 자리에 칠하던 그림을 둔다: 아직 그림을 그리는 중이다 */
+#work{position:relative;flex:none;width:min(100%,calc(34cqh*1.339));aspect-ratio:1200/896;background:#fff;box-shadow:0 2px 3px #4b3a2430,0 6px 14px #4b3a2438}
+#work>*{position:absolute;inset:0;width:100%;height:100%;display:block}#work img{mix-blend-mode:multiply}
+.trip :is(#pair,#look,#sum){display:none}.trip #teach{top:0}
+/* 가져가는 단추: 누르는 자리는 높이 64 이상 */
+.trip #go{width:clamp(140px,24cqmin,190px)}.trip #go:after{content:"";position:absolute;inset:-16px 0 0}
+@media(orientation:portrait){.trip #know{gap:var(--tt-s3)}.trip #work{align-self:center;width:min(52cqw,calc(var(--rubow)*1.3))}}
+@media(max-height:480px){.trip #work{align-self:flex-start;width:78%}.trip #teach{top:calc(var(--L)*.583 + 8px)!important}}

@@ -16,6 +16,9 @@ class Dish{
   count(){const s=[0,0,0,0,0];for(const c of CELLS)for(let k=0;k<5;k++)s[k]+=this.a[c*5+k];return this.sum=s.map(v=>v/UNIT)}
   // 물감 p를 q만큼 줄 L={x,y,n}의 끝에 이어 짠다. 짠 만큼 줄 끝(x)이 오른쪽으로 간다
   line(p,q,L){for(let left=q;left>1e-9;){const s=Math.min(.004,left);left-=s;L.n+=s;L.x=Math.min(L.x+s*LEN,edge(L.y));this.stamp(p,s,L.x,L.y,WIDE*Math.min(1,Math.cbrt(L.n/.025)))}}
+  // 이미 섞인 물감을 n만큼 가운데에 고인 모양으로 놓는다. q = 물감 다섯의 비율(더해서 1)
+  pool(q,n,r=.42){const at=[];let W=0;for(const c of CELLS){const x=(c%N+.5-C)/R,y=((c/N|0)+.5-C)/R,a=Math.atan2(y,x),u=1-(x*x+y*y)/(r*(1+.07*Math.sin(3*a+1)+.04*Math.sin(5*a)))**2;if(u>0){const w=Math.sqrt(u);at.push([c,w]);W+=w}}
+    for(const[c,w]of at){const v=n*UNIT*w/W;q.forEach((p,k)=>this.a[c*5+k]+=v*p);this.t[c]+=v}q.forEach((p,k)=>this.sum[k]+=n*p);this.dirty=[0,0,N,N]}
   // 입구 바로 아래에 볼록하게 내려놓는다. 자리에 다른 물감이 있으면 섞지 않고 줄의 위아래로 밀어낸다
   stamp(p,q,x,y,r){const cx=C+x*R,cy=C+y*R,b=r*R,{a,t}=this,at=[];let W=0;
     for(let j=Math.max(1,cy-b|0);j<Math.min(N-1,cy+b+1);j++)for(let i=Math.max(1,cx-b|0);i<Math.min(N-1,cx+b+1);i++){const c=j*N+i,u=1-((i+.5-cx)**2+(j+.5-cy)**2)/b/b;if(u<=0||!IN[c])continue;
