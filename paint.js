@@ -65,7 +65,7 @@ const KEEP=30*864e5;
 async function trash(t,off=true){t.gone=off?Date.now():undefined;
   try{if(t.raw)await pack(t);const v=await store('readonly',(l,a)=>a.get([me,t.id]));if(v)await store('readwrite',(l,a)=>a.put({...v,gone:t.gone},[me,t.id]))}catch(e){oops(e)}}
 async function begin(){
-  const[rest,live]=await Promise.all([store('readonly',(l,a)=>a.getAll(mine())),store('readonly',l=>l.getAll(mine()))]),lines=await Promise.all(live.map(v=>load(`art/l${v.pic+1}.png`)));
+  const[rest,live]=await Promise.all([store('readonly',(l,a)=>a.getAll(mine())),store('readonly',l=>l.getAll(mine()))]),lines=await Promise.all(live.map(v=>load(`art/l${v.pic+1}.svg`)));
   live.forEach((v,k)=>{v.empty=blank(v.raw);v.thumb=thumb(still(v.raw),lines[k])}); // 칠하다가 앱이 꺼진 그림. rest보다 새것
   items.push(...live,...rest.filter(t=>!live.some(v=>v.id===t.id)).map(({id,pic,at,thumb,gone})=>({id,pic,at,thumb,gone})));
   items.filter(t=>t.empty||t.gone&&Date.now()-t.gone>KEEP).forEach(drop)}
@@ -77,10 +77,10 @@ document.addEventListener('pointerdown',e=>{if(stroke&&e.target.closest('.tt-hom
 // i번 그림의 새 종이, 또는 칠하던 그림 t
 async function open(i,t=null){
   const n=++loading,raw=t?.raw;cur=i;item=t;cells=null;undo=[];stroke=null;sip=false;maskId=0;forget();
-  $('#pick').hidden=true;$('#draw').hidden=false;$('#line').src=$('#sheetprint img').src=`art/l${i+1}.png`;
+  $('#pick').hidden=true;$('#draw').hidden=false;$('#line').src=$('#sheetprint img').src=`art/l${i+1}.svg`;
   paint.clearRect(0,0,W,H);seat();
   try{
-    const [m,l,s]=await Promise.all([load(`art/c${i+1}.png`),load(`art/l${i+1}.png`),t&&!raw&&store('readonly',(l,a)=>a.get([me,t.id])).then(v=>picture(v.png))]);if(n!==loading)return;
+    const [m,l,s]=await Promise.all([load(`art/c${i+1}.png`),load(`art/l${i+1}.svg`),t&&!raw&&store('readonly',(l,a)=>a.get([me,t.id])).then(v=>picture(v.png))]);if(n!==loading)return;
     const x=mk().getContext('2d',{willReadFrequently:true});x.drawImage(m,0,0);
     if(raw)paint.putImageData(raw,0,0);else if(s)paint.drawImage(s,0,0);
     const d=x.getImageData(0,0,W,H).data,c=new Uint16Array(W*H);for(let k=0;k<c.length;k++)c[k]=d[k*4]*256+d[k*4+1];cells=c;linePic=l;
@@ -90,7 +90,7 @@ async function picture(b){const u=URL.createObjectURL(b);try{return await load(u
 let room=-1,tidy=false,moving=false;
 const el=(t,o={},...k)=>{const e=Object.assign(document.createElement(t),o);e.append(...k);return e};
 const btn=(className,name,onclick,...k)=>{const b=el('button',{className,onclick},...k);b.setAttribute('aria-label',name);return b};
-const img=src=>el('img',{src,alt:''}),art=i=>`art/l${i+1}.png`,tilt=t=>[-.8,.6,-.3,.9,-.6][t.id%5];
+const img=src=>el('img',{src,alt:''}),art=i=>`art/l${i+1}.svg`,tilt=t=>[-.8,.6,-.3,.9,-.6][t.id%5];
 const html=(e,s)=>(e.insertAdjacentHTML('beforeend',s),e);
 const PEG=t=>`<svg class="peg" viewBox="0 0 20 38"><path d="M4 2h12l1.500 14L16 36h-4.500L10 26 8.500 36H4L2.500 16z" fill="${COLORS[[0,2,5,4,8,1][t.id%6]][1]}" stroke="#26302D" stroke-width="1.800" stroke-linejoin="round"/><path d="M3 15.500h14" stroke="#26302D" stroke-width="1.800"/></svg>`;
 const ARROW=up=>`<span class="go"><svg class="i" viewBox="0 0 24 24"><path d="${up?'M12 19V5M6 11l6-6 6 6':'M12 5v14M6 13l6 6 6-6'}"/></svg></span>`;
@@ -132,6 +132,8 @@ document.body.classList.toggle('right',!lefty);
 const right=()=>!lefty&&innerWidth>innerHeight;
 function seat(){$(right()?'#top':'#fix').append($('#undo'));fit();state()}
 // 종이 놓기, 두 손가락 확대
+// 가장 크게: 그림의 점 하나가 화면의 4pt. 화면이 작을수록 배율이 커져서, 휴대폰에서도 작은 칸이 iPad만큼 커진다(적어도 5배)
+const most=()=>Math.max(5,4/base);
 function apply(){const d=$('#desk'),w=W*base*view.s,h=H*base*view.s,lim=(v,p,q)=>q<=p?(p-q)/2:Math.min(12,Math.max(p-q-12,v));
   view.x=lim(view.x,d.clientWidth,w);view.y=lim(view.y,d.clientHeight,h);
   $('#paper').style.cssText=`width:${W*base}px;height:${H*base}px;transform:translate(${view.x}px,${view.y}px) scale(${view.s})`}
@@ -175,7 +177,7 @@ desk.onpointerdown=e=>{if(e.button)return;try{desk.setPointerCapture(e.pointerId
   if(fingers.size===2){aim=null;if(stroke){back1();stroke=null}const t=two();pinch={...t,v:{...view}};return}
   if(fingers.size>2||pinch)return;start(e)};
 desk.onpointermove=e=>{if(e.pointerType!=='pen'){if(!fingers.has(e.pointerId))return;fingers.set(e.pointerId,{x:e.clientX,y:e.clientY,t:e.timeStamp})}
-  if(pinch){if(fingers.size<2)return;const t=two(),s=Math.min(5,Math.max(1,pinch.v.s*t.d/pinch.d)),k=s/pinch.v.s;view={s,x:t.x-(pinch.x-pinch.v.x)*k,y:t.y-(pinch.y-pinch.v.y)*k};apply();return}
+  if(pinch){if(fingers.size<2)return;const t=two(),s=Math.min(most(),Math.max(1,pinch.v.s*t.d/pinch.d)),k=s/pinch.v.s;view={s,x:t.x-(pinch.x-pinch.v.x)*k,y:t.y-(pinch.y-pinch.v.y)*k};apply();return}
   if(stroke?.id!==e.pointerId)return;
   if(palm(e)&&e.timeStamp-stroke.t<SOON){back1();stroke=null;fingers.delete(e.pointerId);return state()} // 닿자마자 넓어진 손바닥
   for(const p of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e]){const[x,y]=at(p),w=width(p);mark(stroke.x,stroke.y,x,y,w);Object.assign(stroke,{x,y,w})}};
@@ -235,7 +237,7 @@ async function toMix(){finish();const n=++loading,t=item,id=t&&!(t.raw&&blank(t.
   const p=new URLSearchParams(location.search);p.set('at',JSON.stringify([cur,id,brush,color,[view.s,view.x,view.y].map(v=>+v.toFixed(3))]));location.href='mix.html?'+p}
 async function fromMix(){const was=await takeUndo(),p=new URLSearchParams(location.search),at=p.get('at'),fresh=p.has('new');if(!at)return;p.delete('at');p.delete('new');history.replaceState(null,'','./'+(p.size?'?'+p:''));
   let v;try{v=JSON.parse(at)}catch{}const[pic,id,b,c,z]=Array.isArray(v)?v:[];if(COLORS[c]&&c>=TUBES)color=c;if(fresh&&mixes.length)color=COLORS.length-1;state();const t=items.find(t=>t.id===id&&t.pic===pic&&!t.gone);lobby(false);
-  if(!PICS[pic]||id&&!t)return;if(b>=0&&b<SIZE.length)brush=b;await open(pic,t);if(item===(t||null)&&!undo.length&&!stroke&&was&&was.pic===pic&&was.id===id&&was.at===(t?t.at:0)){undo=unstep(was.steps);state()}if(z?.every(Number.isFinite)&&z[0]>=1&&z[0]<=5){view={s:z[0],x:z[1],y:z[2]};apply()}}
+  if(!PICS[pic]||id&&!t)return;if(b>=0&&b<SIZE.length)brush=b;await open(pic,t);if(item===(t||null)&&!undo.length&&!stroke&&was&&was.pic===pic&&was.id===id&&was.at===(t?t.at:0)){undo=unstep(was.steps);state()}if(z?.every(Number.isFinite)&&z[0]>=1){view={s:Math.min(z[0],most()),x:z[1],y:z[2]};apply()}}
 // 붓에 색이 묻는다: 방울이 (x,y)에서 고른 붓으로 옮겨 간다. 보여 주기만 할 뿐, 색은 이미 바뀌어 있어 바로 칠할 수 있다
 const DROP='M0-30C10-14 20-4 20 9A20 20 0 0 1-20 9C-20-4-10-14 0-30Z';
 function drip(x,y){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;$('#drip')?.remove();const b=$(`.b[data-b="${brush}"] canvas`),r=b.getBoundingClientRect(),d=html(el('div',{id:'drip'}),`<svg viewBox="-26 -36 52 72"><path d="${DROP}" fill="${COLORS[color][1]}" stroke="${INK}" stroke-width="4"/></svg>`),X=r.x+r.width/2,Y=r.y+r.height/2;document.body.append(d);

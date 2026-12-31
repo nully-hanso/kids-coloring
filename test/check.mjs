@@ -119,7 +119,7 @@ const parts={
     await openPic(1);
     for(const y of [.15,.35,.6,.7,.8,.93]){await rub(true,y);const k=await ink();assert.ok(k.n>50,'호랑이 칠해짐 '+y);assert.equal(k.cells.length,1,'호랑이 한 칸 안에만 '+y);await tap('#undo')}
     // 그림과 칸이 짝인지: 칸이 바뀌는 자리에는 검은 선이 있어야 함
-    for(let i=1;i<=6;i++){const off=await js(`(async()=>{const a=mk().getContext('2d'),b=mk().getContext('2d');a.fillStyle='#fff';a.fillRect(0,0,W,H);a.drawImage(await load('art/l${i}.png'),0,0,W,H);b.drawImage(await load('art/c${i}.png'),0,0);
+    for(let i=1;i<=6;i++){const off=await js(`(async()=>{const a=mk().getContext('2d'),b=mk().getContext('2d');a.fillStyle='#fff';a.fillRect(0,0,W,H);a.drawImage(await load('art/l${i}.svg'),0,0,W,H);b.drawImage(await load('art/c${i}.png'),0,0);
       const l=a.getImageData(0,0,W,H).data,c=b.getImageData(0,0,W,H).data;let n=0,bad=0;for(let k=0;k<W*H-1;k++)if((k+1)%W&&(c[k*4]!==c[k*4+4]||c[k*4+1]!==c[k*4+5])){n++;if(Math.min(l[k*4],l[k*4+4])>128)bad++}return bad/n})()`);assert.ok(off<.02,i+'번 그림과 칸이 어긋남 '+off)}
     await rub();const one=await ink();assert.equal(one.cells.length,1,'한 칸 안에만');
     assert.ok(await js(`new Set(Array.from({length:960},(_,x)=>cells[448*W+120+x])).size>3`),'여러 칸을 지나가며 문질렀음');
@@ -128,6 +128,15 @@ const parts={
     const[cx,cy]=await spot(.5,.5);await touch('touchStart',[cx-50,cy]);await touch('touchStart',[cx-50,cy],[cx+50,cy]);
     for(let i=1;i<=5;i++)await touch('touchMove',[cx-50-i*20,cy],[cx+50+i*20,cy]);await touch('touchEnd');
     assert.ok(await js('view.s>2'),'확대');assert.equal((await ink()).h,one.h,'확대할 때는 안 칠해짐');
+  },
+  // 휴대폰에서도 가는 칸을 칠할 만큼 커진다: 그림의 점 하나가 4pt까지. 섞고 와도 그 자리
+  async 확대(t){const{js,shot,size,touch,tap,openPic,spot,ink,until}=t,{loaded}=mixing(t);
+    const spread=async(x,y,n)=>{for(let k=0;k<n;k++){await touch('touchStart',[x-20,y]);await touch('touchStart',[x-20,y],[x+20,y]);for(let i=1;i<=6;i++)await touch('touchMove',[x-20-i*20,y],[x+20+i*20,y]);await touch('touchEnd')}};
+    for(const[w,h]of[[390,844],[844,390],[1180,820]]){await size(w,h);await js(`$('#draw').hidden||fit()`);if(w===390)await openPic(2);else await js('open(1)').then(()=>until('cells'));
+      const p=await spot(.36,.235);await spread(...p,1);if(w===390)await shot('한-번-벌림');await spread(...p,3);const[s,b]=await js('[view.s,base]');assert.ok(Math.abs(s-Math.max(5,4/b))<.01,w+' 가장 크게 '+s);assert.ok(s*b>=3.99,w+' 점 하나가 4pt');
+      const v=await js('[view.s,view.x,view.y].map(Math.round)');await shot(`확대-${w}`);assert.equal((await ink()).n,0,'확대할 때는 안 칠해짐');
+      await touch('touchStart',p);await touch('touchMove',[p[0]+12,p[1]+4]);await touch('touchEnd');const k=await ink();assert.ok(k.n>0&&k.cells.length===1,w+' 확대한 채로 한 칸에만');await shot(`확대-칠-${w}`);
+      if(w===390){await wait(400);await tap('#mix');await loaded();await tap('#out');await until(`location.pathname.endsWith('/kids-coloring/')&&typeof items==='object'&&ready&&cells&&!$('#draw').hidden`);await wait(200);assert.deepEqual(await js('[view.s,view.x,view.y].map(Math.round)'),v,'섞고 와도 크게 본 자리 그대로')}}
   },
   async '붓과 펜슬'({js,touch,pen,tap,openPic,spot,ink,thick}){
     await openPic(3);const A=await spot(.05,.05),B=await spot(.12,.05); // 하늘
