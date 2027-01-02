@@ -1,6 +1,6 @@
 const W=1200,H=896,$=s=>document.querySelector(s);
-const PICS=['1-기덕쿵-호랑이','2-이순신-장군','3-체스','4-타지마할','5-기차','6-요리'];
-const NAMES=['기덕쿵 호랑이','이순신 장군','체스','타지마할','기차','요리'];
+const PICS=['1-기덕쿵-호랑이','2-이순신-장군','3-체스','4-타지마할','5-기차','6-요리','7-세종과-자격루','8-경복궁','9-설날','10-바닷속','11-우주','12-공룡'];
+const NAMES=['기덕쿵 호랑이','이순신 장군','체스','타지마할','기차','요리','세종대왕과 자격루','경복궁','설날','바닷속','우주','공룡'];
 const COLORS=[['빨강','#E0352B'],['주황','#FF7F11'],['노랑','#FFD000'],['연두','#8FCB2E'],['초록','#1F8A4C'],['하늘','#5BBCEB'],['파랑','#1F5FC4'],['보라','#8B3FB0'],['분홍','#F5779F'],['살구','#FFC79A'],['갈색','#8A5230'],['검정','#2E2E33']];
 const SIZE=[28,12,5,30],DOTS=3; // 화면 pt. 넷째(DOTS)는 점 붓이 점을 흩는 폭
 const mk=(w=W,h=H)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
@@ -86,7 +86,7 @@ async function open(i,t=null){
     const d=x.getImageData(0,0,W,H).data,c=new Uint16Array(W*H);for(let k=0;k<c.length;k++)c[k]=d[k*4]*256+d[k*4+1];cells=c;linePic=l;
   }catch(e){console.warn('그림을 못 엶',e);if(n===loading)pick()}} // 빈 종이로 열면 옛 그림을 덮게 되므로 돌아간다
 async function picture(b){const u=URL.createObjectURL(b);try{return await load(u)}finally{URL.revokeObjectURL(u)}}
-// 갤러리: 처음은 그림 여섯 자리, 누르면 그 그림을 칠한 것만 걸린 벽. 바구니를 연 동안에는 누르면 넣고 되건다
+// 갤러리: 처음은 그림 열두 자리, 누르면 그 그림을 칠한 것만 걸린 벽. 바구니를 연 동안에는 누르면 넣고 되건다
 let room=-1,tidy=false,moving=false;
 const el=(t,o={},...k)=>{const e=Object.assign(document.createElement(t),o);e.append(...k);return e};
 const btn=(className,name,onclick,...k)=>{const b=el('button',{className,onclick},...k);b.setAttribute('aria-label',name);return b};
@@ -101,8 +101,8 @@ function home(){room=-1;tidy=false;$('#home').hidden=false;$('#room').hidden=tru
     const b=btn('',name+' 묶음',()=>enter(i));
     mine.slice(0,4).reverse().forEach((t,k,a)=>{const back=a.length-1-k,p=el('span',{className:'sheet'},img(t.thumb));p.style.setProperty('--r',(back?[0,3.2,-3.4,6][back]:tilt(t))+'deg');b.append(p)});
     s.append(b);html(s,PEG(mine[0]));return s}));
-  if(innerWidth<innerHeight)document.querySelectorAll('.spot.rope').forEach(s=>{const y=(s.clientHeight-28-s.firstChild.offsetHeight)/2;s.style.backgroundPosition=`0 ${y}px`;s.lastChild.style.top=y+1+'px'})}
-function enter(i){room=i;tidy=false;$('#home').hidden=true;$('#room').hidden=false;$('#up').setAttribute('aria-label','그림 여섯으로');show();$('#wall').scrollTop=0}
+  if(innerWidth<innerHeight)document.querySelectorAll('.spot.rope').forEach(s=>{const y=(s.clientHeight-22-s.firstChild.offsetHeight)/2;s.style.backgroundPosition=`0 ${y}px`;s.lastChild.style.top=y+1+'px'})}
+function enter(i){room=i;tidy=false;$('#home').hidden=true;$('#room').hidden=false;$('#up').setAttribute('aria-label','그림 고르기로');show();$('#wall').scrollTop=0}
 function show(){const mine=of(room,false),gone=of(room,true),n=mine.length,wide=innerWidth>innerHeight,wall=$('#wall');
   $('#room').classList.toggle('tidy',tidy);wall.classList.toggle('many',n>(wide?6:4));
   wall.style.setProperty('--n',wide?(n<4?Math.max(n,1):n<7?3:4):n<2?1:2);wall.style.setProperty('--w',n<2?(wide?'min(600px,(100dvh - 302px - var(--top))*1.339)':'330px'):n<3&&wide?'min(470px,(100dvh - 302px - var(--top))*1.339)':n<7&&wide?'322px':'100%');
@@ -250,7 +250,7 @@ function state(){const free=!erase&&!sip; // 고른 도구 표시는 붓, 지우
   const q=mixes[color-PAN];$('#ratio').innerHTML=q&&!q.hex?bars(q):'';if(got('rub','dish')){const x=clean($('#mix canvas'));tool(x,IMG.dish,132,132);x.drawImage(IMG.rub,-42,-42,84,84)}
   for(const b of document.querySelectorAll('.b')){const n=+b.dataset.b,on=free&&n===brush;b.setAttribute('aria-pressed',on);b.style.opacity=erase&&n!==brush?.4:1;brushOn(b.firstChild,n,erase?WHITE:COLORS[color][1],on)}
   $('#rub').setAttribute('aria-pressed',erase);rubber($('#rub canvas'),erase);$('#sip').setAttribute('aria-pressed',sip);dropper($('#sip canvas'),sip);$('#undo').style.opacity=undo.length?1:.42}
-// 첫 화면: 연습하기는 mix.html, 작품 그리기는 그림 여섯. 그림 여섯에서 뒤로 누르면 다시 여기로
+// 첫 화면: 연습하기는 mix.html, 작품 그리기는 그림 열둘. 거기서 뒤로 누르면 다시 여기로
 const lobby=on=>{$('#first').hidden=!on;$('#pick').hidden=on;if(!on)home()};
 $('#to-practice').onclick=()=>location.href='mix.html'+location.search;$('#to-picture').onclick=()=>lobby(false);
 let ready=false;state();begin().catch(oops).then(()=>{ready=true;$('#pick').hidden||list();return fromMix()}).then(packAll);

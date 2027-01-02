@@ -88,7 +88,7 @@ const parts={
     drawn=()=>until(`got(...Object.keys(IMG))&&[...document.images].filter(i=>i.src&&i.getClientRects().length).every(i=>i.complete&&i.naturalWidth)`);
     // 두 갈래
     await go(undefined,true);assert.deepEqual(await js(`['#first','#pick','#draw'].map(s=>$(s).hidden)`),[false,true,true],'첫 화면만 보임');
-    await tap('#to-picture');assert.deepEqual(await js(`[$('#first').hidden,$('#pick').hidden,document.querySelectorAll('.spot').length]`),[true,false,6]);await tap('#up');assert.equal(await js(`$('#first').hidden`),false,'뒤로 누르면 첫 화면');
+    await tap('#to-picture');assert.deepEqual(await js(`[$('#first').hidden,$('#pick').hidden,document.querySelectorAll('.spot').length]`),[true,false,12]);await tap('#up');assert.equal(await js(`$('#first').hidden`),false,'뒤로 누르면 첫 화면');
     await tap('#to-practice');await until(`location.pathname.endsWith('mix.html')&&typeof colors==='function'&&!$('#book').hidden`);assert.equal(await js('location.search'),'?mock=1');await tap('#all');await until(`!$('#pick').hidden`);await tap('#out');await until(`!$('#book').hidden`);await tap('#out');await until(`location.pathname.endsWith('/kids-coloring/')&&typeof items==='object'&&ready`);assert.equal(await js(`$('#first').hidden`),false,'연습에서 나오면 첫 화면');
     await openPic(1);await rub();await back();await rested();assert.equal(await js('room'),0,'칠하고 나오면 그 그림의 벽');await tap('#up');assert.equal(await js('room'),-1);await tap('#up');assert.equal(await js(`$('#first').hidden`),false);
     await go(URL0+'&ttfake=20',true);await until(`document.querySelector('.tt-veil')`);assert.ok(await js(`['#to-practice','#to-picture'].every(s=>{const r=$(s).getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2).closest('.tt-veil')})`),'쉬는 덮개가 두 갈래를 가림');
@@ -99,7 +99,7 @@ const parts={
     // 크기, 손, 만든 색 수마다 넘치거나 겹치는 단추가 없음
     for(const open of[true,false]){await js(`shelf.put({mixes:${open}?Object.values(RECIPES).map(r=>norm(r[1])):[]})`);for(const hand of['right','left']){await js(`localStorage.setItem('tt.hand',JSON.stringify({[me]:'${hand}'}))`);
       for(const[w,h]of[[1180,820],[1180,734],[1133,660],[1024,768],[1366,1024],[820,1180],[390,844],[844,390]]){const n=`${w}-${hand}${open?'':'-튜브만'}`;await size(w,h);await go(undefined,true);await drawn();await wait(150);
-        await layout('첫 화면 '+n,true);if(open&&hand==='right')await shot('새첫화면-'+w+'x'+h);await tap('#to-picture');await wait(150);await layout('그림 여섯 '+n,true);if(open&&hand==='right')await shot('새고르기-'+w+'x'+h);await openPic(2);await drawn();await tap('#rub');await wait(150);await shot(`새칠하기-${n}-${h}`);await layout('칠하기 '+n,true)}}}
+        await layout('첫 화면 '+n,true);if(open&&hand==='right')await shot('새첫화면-'+w+'x'+h);await tap('#to-picture');await wait(150);await layout('그림 열둘 '+n,true);if(open&&hand==='right')await shot('새고르기-'+w+'x'+h);await openPic(2);await drawn();await tap('#rub');await wait(150);await shot(`새칠하기-${n}-${h}`);await layout('칠하기 '+n,true)}}}
   },
   async 화면({js,shot,size,go,enter,openPic,rub,back,tap,cdp,until}){
     const layout=layoutOf(js);
@@ -119,7 +119,7 @@ const parts={
     await openPic(1);
     for(const y of [.15,.35,.6,.7,.8,.93]){await rub(true,y);const k=await ink();assert.ok(k.n>50,'호랑이 칠해짐 '+y);assert.equal(k.cells.length,1,'호랑이 한 칸 안에만 '+y);await tap('#undo')}
     // 그림과 칸이 짝인지: 칸이 바뀌는 자리에는 검은 선이 있어야 함
-    for(let i=1;i<=6;i++){const off=await js(`(async()=>{const a=mk().getContext('2d'),b=mk().getContext('2d');a.fillStyle='#fff';a.fillRect(0,0,W,H);a.drawImage(await load('art/l${i}.svg'),0,0,W,H);b.drawImage(await load('art/c${i}.png'),0,0);
+    for(let i=1;i<=12;i++){const off=await js(`(async()=>{const a=mk().getContext('2d'),b=mk().getContext('2d');a.fillStyle='#fff';a.fillRect(0,0,W,H);a.drawImage(await load('art/l${i}.svg'),0,0,W,H);b.drawImage(await load('art/c${i}.png'),0,0);
       const l=a.getImageData(0,0,W,H).data,c=b.getImageData(0,0,W,H).data;let n=0,bad=0;for(let k=0;k<W*H-1;k++)if((k+1)%W&&(c[k*4]!==c[k*4+4]||c[k*4+1]!==c[k*4+5])){n++;if(Math.min(l[k*4],l[k*4+4])>128)bad++}return bad/n})()`);assert.ok(off<.02,i+'번 그림과 칸이 어긋남 '+off)}
     await rub();const one=await ink();assert.equal(one.cells.length,1,'한 칸 안에만');
     assert.ok(await js(`new Set(Array.from({length:960},(_,x)=>cells[448*W+120+x])).size>3`),'여러 칸을 지나가며 문질렀음');
@@ -178,6 +178,15 @@ const parts={
       assert.ok(await js(`(()=>{const d=paint.getImageData(0,0,W,H).data;let n=0,left=0;for(let i=0;i<W*H;i++)if(d[i*4+3]){n++;if(i%W<150)left++}return n>0&&left===0})()`),'손바닥 자국은 없고 펜슬만 남음 '+end);await undo()}
     // 손가락으로 오래 칠한 것은 바로 뒤에 펜슬이 닿아도 남음
     await ev('down','touch',23,0);await wait(600);await ev('move','touch',23,60);await ev('up','touch',23,60);const kept=(await ink()).n;await ev('down','pen',22,200);await ev('up','pen',22,200);assert.ok((await ink()).n>kept,'손가락 그림이 남음')},
+  // 나중에 더한 여섯 장: 칠하고 다시 열어도 그대로, 섞으러 갔다 와도 그 그림, 열두 자리가 모두 걸려도 넘치지 않음
+  async '열두 장'({js,shot,size,go,tap,until,cdp,openPic,openMine,back,rested,rub,ink,person}){
+    const layout=layoutOf(js),A=[];await person('열둘');await go();
+    for(let i=1;i<=12;i++){await openPic(i);await rub();A.push(await ink());assert.ok(A.at(-1).n>50,i+'번 칠해짐');assert.equal(A.at(-1).cells.length,1,i+'번 한 칸 안에만');await back()}
+    await go();await rested();assert.equal(await js('items.length'),12);
+    for(const i of[7,8,9,10,11,12]){await openMine(1,i);assert.deepEqual(await ink(),A[i-1],i+'번 그대로');await back()}
+    await openMine(1,12);await tap('#mix');await until(`location.pathname.endsWith('mix.html')&&!$('#work').hidden`);assert.match(await js(`$('#work img').src`),/art\/l12\.svg$/);await tap('#out');await until(`location.pathname.endsWith('/kids-coloring/')&&typeof items==='object'&&ready&&!$('#draw').hidden&&cells`);assert.equal(await js('cur'),11);assert.deepEqual(await ink(),A[11],'섞고 와도 그대로');
+    for(const[w,h]of[[1180,820],[1180,734],[1133,660],[1024,768],[1366,1024],[820,1180],[390,844],[375,667],[844,390]]){await size(w,h);await go();await rested();await wait(250);await layout(`모두 걸림 ${w}x${h}`,true);assert.ok(await js(`$('#pick').scrollHeight<=innerHeight&&[...document.querySelectorAll('.spot>button')].every(b=>{const r=b.getBoundingClientRect();return r.width>=64&&r.height>=60&&r.bottom<=innerHeight})`),`열두 장이 한 화면에 ${w}x${h}`);await shot(`열두장-${w}x${h}`)}
+  },
   async 갤러리({cdp,js,shot,until,touch,go,tap,enter,openPic,openMine,back,rested,spot,rub,ink,person}){
     const count=()=>js(`items.filter(t=>t.thumb&&!t.gone).length`),hung=()=>js(`document.querySelectorAll('#wall .sheet').length`);
     // 여섯 장: 손을 떼자마자 나가도, 문지르는 중에 문을 눌러 나가도 남는지
@@ -448,7 +457,7 @@ const parts={
     // 스포이드로 집은 색은 가장 가까운 양으로. 쉬던 그림도 옆에 보인다
     await js(`addMix({...find('#5BBCEB'),hex:'#5BBCEB'});palette();choose(COLORS.length-1)`);await back();await rested();await openMine(1,1);await tap('#mine button');await tap('#mix');await loaded();await inked();assert.ok(await js(`apart(blend(mixNow()),blend(find('#5BBCEB')))<3&&state.mixed`));await tap('#out');await home();assert.equal(await js('COLORS[color][1]'),'#5BBCEB');
     // 이상한 주소로 열어도 빈 접시, 그림 저장은 건드리지 않는다
-    for(const at of['x','[9]','[1,77,1,99]','{}','null','[0,"a"]']){await lab({start:true},'&at='+encodeURIComponent(at));await dishOnly();assert.deepEqual(await sum(),[0,0,0,0,0],at)}await go();assert.equal(await js('items.length'),1)},
+    for(const at of['x','[99]','[12]','[1,77,1,99]','{}','null','[0,"a"]']){await lab({start:true},'&at='+encodeURIComponent(at));await dishOnly();assert.deepEqual(await sum(),[0,0,0,0,0],at)}await go();assert.equal(await js('items.length'),1)},
   // 칠하다가 섞으러 갔다 오면 그림, 확대, 붓이 그대로이고 만든 색을 들고 있다
   async '섞고 돌아오기'(t){const{js,shot,until,size,touch,tap,go,openPic,back,rested,spot,rub,ink}=t,{loaded,fill,stir}=mixing(t),home=()=>until(`location.pathname.endsWith('/kids-coloring/')&&typeof items==='object'&&ready&&cells&&!$('#draw').hidden`);
     await js(`shelf.put({once:{start:true,over:true}})`);await openPic(4);await tap('[data-b="0"]');await tap('[aria-label="빨강"]');await rub(true,.12);
@@ -468,7 +477,7 @@ const parts={
     // 그림을 담지 못하면 떠나지 않는다
     await rub(true,.12);const now=await ink();await js(`{const P=IDBObjectStore.prototype;P.put0=P.put;P.put=function(...a){const q=this.put0(...a);this.transaction.abort();return q}}`);await tap('#mix');await wait(800);assert.equal(await js(`!$('#draw').hidden&&location.pathname.endsWith('/kids-coloring/')`),true);assert.deepEqual(await ink(),now);
     // 이상한 주소로 열어도 그림 고르기
-    for(const at of['x','[9]','[1,77]','{}','null']){await go(URL0+'&at='+encodeURIComponent(at),true);await until(`!$('#pick').hidden`);assert.equal(await js('location.search'),'?mock=1',at)}
+    for(const at of['x','[99]','[12]','[1,77]','{}','null']){await go(URL0+'&at='+encodeURIComponent(at),true);await until(`!$('#pick').hidden`);assert.equal(await js('location.search'),'?mock=1',at)}
   },
   // 이미 쓰던 사람: 옛 판이 적어 둔 값 그대로에서 새 판을 연다. 그림, 만든 색, 내 색, 점 붓, 진행 기록이 하나도 지워지지 않는다
   async '옛 기록'(t){const{js,shot,until,tap,go,openMine,openPic,back,rested,rub,ink,person}=t,{lab,to,make,paint}=mixing(t);

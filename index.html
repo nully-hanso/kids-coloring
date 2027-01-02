@@ -49,12 +49,13 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 .rope{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 20' preserveAspectRatio='none'%3E%3Cpath d='M0 5Q50 17 100 5' fill='none' stroke='%2326302D' stroke-width='2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0/100% 20px no-repeat}
 .peg{position:absolute;top:1px;left:50%;width:20px;height:38px;margin-left:-10px;z-index:2;pointer-events:none}
 
-/* 처음: 그림 여섯 자리. 칠한 것은 걸린 묶음, 아직인 것은 새 종이 묶음. 자리는 늘 같다 */
-#home{height:100%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;padding:calc(var(--top) + 76px) 0 28px}
-.spot{position:relative;display:grid;justify-items:center;align-content:start;padding-top:28px}
-.spot>button{position:relative;display:block;width:min(calc((100vw - 200px)/3),calc((100dvh - 222px - var(--top))/2*1.339))}
+/* 처음: 그림 열두 자리. 칠한 것은 걸린 묶음, 아직인 것은 새 종이 묶음. 자리는 늘 같다 */
+#home{height:100%;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);padding:calc(var(--top) + 72px) 24px 20px}
+.spot{position:relative;display:grid;justify-items:center;align-content:start;padding-top:22px}
+.spot>button{position:relative;display:block;width:min(calc((100vw - 200px)/4),calc((100dvh - 176px - var(--top))/3*1.339))}
 .spot .sheet{position:absolute;inset:0;transform-origin:50% 0;rotate:var(--r)}.spot .sheet:last-of-type{position:relative;inset:auto}
 .spot>button{transition:transform var(--tt-press) var(--tt-ease)}.spot>button:active{transform:scale(.97)}
+@media (orientation:landscape) and (max-height:500px){#home{grid-template-columns:repeat(6,1fr);grid-template-rows:1fr 1fr;padding:calc(var(--top) + 76px) 12px 8px}.spot>button{width:min(calc((100vw - 120px)/6),calc((100dvh - 148px - var(--top))/2*1.339))}}
 
 /* 그림 하나의 벽: 위는 빨랫줄, 아래 선반에 새 종이와 바구니 */
 #room{height:100%;display:flex;flex-direction:column}
@@ -77,9 +78,9 @@ svg.i{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.4;stro
 @media (prefers-reduced-motion:reduce){.tidy .hang button{animation:none}.fly{transition:none}}
 @media (orientation:portrait){
   #pick{--side:8px}
-  #home{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);padding:calc(var(--top) + 68px) 0 20px}
+  #home{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);padding:calc(var(--top) + 68px) 8px 16px}
   .spot{align-content:center}
-  .spot>button{width:min(calc((100vw - 60px)/2),calc((100dvh - 300px)/3*1.339))}
+  .spot>button{width:min(calc((100vw - 56px)/3),calc((100dvh - 210px - var(--top))/4*1.339))}
   #up{top:calc(var(--top) - 2px);left:auto;right:16px}
   #wall{padding:calc(var(--top) + 76px) 8px 16px}
   .hang{padding:28px 8px 10px}
