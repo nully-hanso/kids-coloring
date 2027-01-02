@@ -3,7 +3,7 @@ import re,subprocess,sys,tempfile
 from pathlib import Path
 from PIL import Image,ImageFilter
 art=Path(__file__).parent.parent/'art'
-for png in sorted(art.glob('l?.png')):
+for png in sorted(art.glob('l*.png')):
     # 두 배로 키워 살짝 고르면 점의 계단이 선에 남지 않는다
     im=Image.open(png).convert('L').resize((4800,3584),Image.BICUBIC).filter(ImageFilter.GaussianBlur(2)).point(lambda v:255 if v>127 else 0).convert('1')
     with tempfile.NamedTemporaryFile(suffix='.pbm') as f:

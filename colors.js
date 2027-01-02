@@ -19,7 +19,7 @@ const TRIP=(()=>{const p=new URLSearchParams(location.search);if(!p.has('at'))re
   // 접시를 비울 때 만든 색이 늘거나 자리가 바뀌어도, 뒤로 가면 들고 온 색이 골라져 있게 번호를 맞춘다
   const follow=()=>{if(!q||c<PAN)return;at[3]=PAN+shelf.all.mixes.findIndex(m=>hue(m)===hue(q));p.set('at',JSON.stringify(at));history.replaceState(null,'','?'+p)};
   // 칠하던 그림: 그림 저장(kids-coloring)을 읽기만 한다. 새 종이(번호 0)는 선만
-  async function picture(){const[pic,id]=at;if(!(Number.isInteger(pic)&&pic>=0&&pic<6))return;$('#work img').src=`art/l${pic+1}.svg`;$('#work').hidden=false;if(!id)return;
+  async function picture(){const[pic,id]=at;if(!(Number.isInteger(pic)&&pic>=0&&pic<12))return;$('#work img').src=`art/l${pic+1}.svg`;$('#work').hidden=false;if(!id)return;
     const d=await new Promise((ok,no)=>{const r=indexedDB.open('kids-coloring');r.onupgradeneeded=()=>r.transaction.abort();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}),get=n=>new Promise((ok,no)=>{const r=d.transaction(n).objectStore(n).get([me,id]);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
     try{const x=$('#work canvas').getContext('2d'),live=await get('live');if(live)x.putImageData(live.raw,0,0);else{const v=await get('art');if(v)x.drawImage(await createImageBitmap(v.png),0,0)}}finally{d.close()}}
   // 튜브 색은 짠 줄로, 만든 색은 섞인 채로. 한 번도 안 섞어 본 사람에게만 할 일을 한마디로
